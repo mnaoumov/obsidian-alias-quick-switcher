@@ -19,7 +19,7 @@ import {
 
 describe('parsePropertyQuery', () => {
   it('should leave a query with no term to the path matching', () => {
-    expect(parsePropertyQuery('Alpha/Bravo Charlie')).toStrictEqual({ groups: [], openValueTerm: null, pathQuery: 'Alpha/Bravo Charlie' });
+    expect(parsePropertyQuery('Alpha/Bravo Charlie')).toStrictEqual({ excludedWords: [], groups: [], openValueTerm: null, pathQuery: 'Alpha/Bravo Charlie' });
   });
 
   it('should not read a bracket inside a word as a term', () => {
@@ -27,7 +27,7 @@ describe('parsePropertyQuery', () => {
   });
 
   it('should read a plain term', () => {
-    expect(onlyTerm('[isoCode:uk]')).toStrictEqual({ key: word('isoCode'), value: expressionOf(patternOf(word('uk'))) });
+    expect(onlyTerm('[isoCode:uk]')).toStrictEqual({ isNegated: false, key: word('isoCode'), value: expressionOf(patternOf(word('uk'))) });
   });
 
   it('should read a key with a space unquoted, as core Search does', () => {
@@ -162,6 +162,52 @@ describe('parsePropertyQuery', () => {
     const { groups, pathQuery } = parsePropertyQuery('Alpha [a:x] Bravo');
     expect(groups).toHaveLength(1);
     expect(pathQuery).toBe('Alpha Bravo');
+  });
+
+  describe('an excluded word', () => {
+    it('should take a word after a dash out of the path query, lower-cased', () => {
+      expect(parsePropertyQuery('Alpha -Bravo/Charlie Delta')).toStrictEqual({
+        excludedWords: ['bravo/charlie'],
+        groups: [],
+        openValueTerm: null,
+        pathQuery: 'Alpha Delta'
+      });
+    });
+
+    it('should drop a lone dash, which is a word still being typed', () => {
+      const { excludedWords, pathQuery } = parsePropertyQuery('Alpha -');
+      expect(excludedWords).toStrictEqual([]);
+      expect(pathQuery).toBe('Alpha');
+    });
+
+    it('should keep a dash inside a word as path text', () => {
+      expect(parsePropertyQuery('Alpha-Bravo').pathQuery).toBe('Alpha-Bravo');
+    });
+
+    it('should end the value being typed, like any path word', () => {
+      expect(parsePropertyQuery('[a:x -Bravo').openValueTerm).not.toBeNull();
+      expect(parsePropertyQuery('[a:x] -Bravo').openValueTerm).toBeNull();
+    });
+  });
+
+  describe('a negated term', () => {
+    it('should read a term after a dash as negated', () => {
+      expect(onlyTerm('-[status:Draft]')).toStrictEqual({ isNegated: true, key: word('status'), value: expressionOf(patternOf(word('Draft'))) });
+    });
+
+    it('should read a negated term with no value', () => {
+      expect(onlyTerm('-[status]')).toStrictEqual({ isNegated: true, key: word('status'), value: { kind: ValueConditionKind.Exists } });
+    });
+
+    it('should OR a negated term with another', () => {
+      const { groups } = parsePropertyQuery('[a:x] OR -[b:y]');
+      expect(groups).toHaveLength(1);
+      expect(groups[0]?.map((term) => term.isNegated)).toStrictEqual([false, true]);
+    });
+
+    it('should report the value being typed at the bracket, after the dash', () => {
+      expect(parsePropertyQuery('Alpha -[isoCode:u').openValueTerm).toStrictEqual({ keySource: 'isoCode', partialValue: 'u', startIndex: 7 });
+    });
   });
 
   describe('a term still being typed', () => {

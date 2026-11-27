@@ -129,7 +129,11 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
     for (const file of markdownFiles) {
       const lowerPath = file.path.toLowerCase();
 
-      if (pathWords.every((word) => lowerPath.includes(word)) && checkPropertyQuery({ context: this.propertyFilterContext, file, query: propertyQuery })) {
+      if (
+        pathWords.every((word) => lowerPath.includes(word))
+        && propertyQuery.excludedWords.every((word) => !lowerPath.includes(word))
+        && checkPropertyQuery({ context: this.propertyFilterContext, file, query: propertyQuery })
+      ) {
         rows.push({ file });
       }
     }

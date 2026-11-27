@@ -98,6 +98,12 @@ export interface OpenValueTerm {
  */
 export interface PropertyQuery {
   /**
+   * The words typed with a leading `-`, lower-cased and without it. A candidate any of them is a substring of is
+   * dropped. A lone `-` is in neither this nor the path query.
+   */
+  readonly excludedWords: readonly string[];
+
+  /**
    * The property terms: every group must hold, and a group holds when any of its terms does. Empty when the
    * query carries none.
    */
@@ -118,6 +124,11 @@ export interface PropertyQuery {
  * One `[...]` term.
  */
 export interface PropertyTerm {
+  /**
+   * Typed as `-[...]`: the term holds when its test does NOT, as in core Search.
+   */
+  readonly isNegated: boolean;
+
   readonly key: TextPattern;
   readonly value: ValueCondition;
 }
@@ -258,12 +269,15 @@ class ValueExpressionParser {
  * Splits a query into its property terms and the path query around them.
  *
  * A `[` opens a term only at the start of a word, so a name that merely contains a bracket is still path text.
+ * A word that starts with `-` excludes what it names, `-[...]` being a negated term, a port of `the-switcher`'s
+ * `-word` (MIT, its notice in `THIRD-PARTY-NOTICES.md`).
  *
  * @param query - The query as typed.
  * @returns The parsed query.
  */
 export function parsePropertyQuery(query: string): PropertyQuery {
   const groups: PropertyTerm[][] = [];
+  const excludedWords: string[] = [];
   const pathParts: string[] = [];
   let openValueTerm: null | OpenValueTerm = null;
   let isOrPending = false;
@@ -277,8 +291,10 @@ export function parsePropertyQuery(query: string): PropertyQuery {
       continue;
     }
 
-    if (character === '[') {
-      const scanned = scanTerm(query, index);
+    const isNegatedTerm = character === '-' && query.charAt(index + 1) === '[';
+
+    if (character === '[' || isNegatedTerm) {
+      const scanned = scanTerm(query, isNegatedTerm ? index + 1 : index, isNegatedTerm);
       const lastGroup = groups.at(-1);
 
       if (isOrPending && lastGroup) {
@@ -301,17 +317,26 @@ export function parsePropertyQuery(query: string): PropertyQuery {
     const word = query.slice(index, wordEnd);
 
     // `OR` joins two TERMS only. Anywhere else it is a word like any other, and the path query keeps it.
-    if (word === OR_KEYWORD && groups.length > 0 && query.slice(wordEnd).trimStart().startsWith('[')) {
+    if (word === OR_KEYWORD && groups.length > 0 && /^-?\[/.test(query.slice(wordEnd).trimStart())) {
       isOrPending = true;
     } else {
-      pathParts.push(word);
+      // A lone `-` is a word still being typed: dropping it only widens the match, while reading it as path text
+      // would narrow the list to names holding a dash for one keystroke.
+      if (word.startsWith('-')) {
+        if (word.length > 1) {
+          excludedWords.push(word.slice(1).toLowerCase());
+        }
+      } else {
+        pathParts.push(word);
+      }
+
       openValueTerm = null;
     }
 
     index = wordEnd;
   }
 
-  return { groups, openValueTerm, pathQuery: pathParts.join(' ') };
+  return { excludedWords, groups, openValueTerm, pathQuery: pathParts.join(' ') };
 }
 
 /**
@@ -430,9 +455,10 @@ function readRegexEnd(source: string, startIndex: number): number {
  *
  * @param query - The query.
  * @param startIndex - The index of the `[`.
+ * @param isNegated - Whether a `-` came before the `[`.
  * @returns The term, where it ends, and — when it is still open after its colon — what value completion needs.
  */
-function scanTerm(query: string, startIndex: number): ScannedTerm {
+function scanTerm(query: string, startIndex: number, isNegated: boolean): ScannedTerm {
   let index = startIndex + 1;
 
   // The key: a quoted key may hold a `:` or a `]`, which is the reason quoting a key exists.
@@ -459,7 +485,7 @@ function scanTerm(query: string, startIndex: number): ScannedTerm {
     return {
       endIndex: Math.min(index + 1, query.length),
       openValueTerm: null,
-      term: { key, value: { kind: ValueConditionKind.Exists } }
+      term: { isNegated, key, value: { kind: ValueConditionKind.Exists } }
     };
   }
 
@@ -501,7 +527,7 @@ function scanTerm(query: string, startIndex: number): ScannedTerm {
   }
 
   const valueSource = query.slice(valueStart, index);
-  const term: PropertyTerm = { key, value: parseValueCondition(valueSource) };
+  const term: PropertyTerm = { isNegated, key, value: parseValueCondition(valueSource) };
 
   if (index >= query.length) {
     return {

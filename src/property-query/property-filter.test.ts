@@ -94,7 +94,10 @@ describe('checkPropertyQuery, matched against what core Search returned for the 
     ['[flag:true]', ['M.md']],
     ['[isoCode:/^uk$/]', ['A.md']],
     ['[/iso/:uk]', ['A.md', 'B.md']],
-    ['[isoCode:uk', ['A.md', 'B.md']]
+    ['[isoCode:uk', ['A.md', 'B.md']],
+    ['[isoCode] -[isoCode:UKR]', ['A.md', 'N.md']],
+    ['[status] -[status:Draft]', ['K.md']],
+    ['[isoCode:"uk"] OR -[isoCode]', FILES.map((file) => file.path).filter((path) => !['B.md', 'N.md'].includes(path))]
   ])('%s', (query, expected) => {
     expect(matchingPaths(query)).toStrictEqual(expected);
   });

@@ -214,6 +214,35 @@ describe('the empty query', () => {
   });
 });
 
+describe('an excluded word', () => {
+  it('should drop a candidate whose real path holds the word', () => {
+    expect(openTargetsFor('Alpha -Hotel')).not.toContain('Alpha/Hotel/India.md');
+    expect(openTargetsFor('Alpha -Hotel')).toContain('Alpha/Bravo/Charlie.md');
+  });
+
+  it('should drop a candidate by an alias, whatever its case', () => {
+    expect(openTargetsFor('Alpha -ECHO')).not.toContain('Alpha/Bravo/Charlie.md');
+  });
+
+  it('should drop a candidate by a title', () => {
+    titlePropertyNames = ['title'];
+    expect(openTargetsFor('Alpha -Foxtrot')).not.toContain('Alpha/Bravo/Charlie.md');
+  });
+
+  it('should drop a candidate by a folder path holding a slash', () => {
+    expect(openTargetsFor('Alpha -alpha/bravo')).toStrictEqual(['Alpha/Hotel/India.md']);
+  });
+
+  it('should list the recent files it leaves when nothing else is typed', () => {
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker.lastOpenFiles = ['Alpha/Bravo/Charlie.md', 'Archive/Old Note.md'];
+    expect(openTargetsFor('-archive')).toStrictEqual(['Alpha/Bravo/Charlie.md']);
+  });
+
+  it('should leave the list as it is for a lone dash', () => {
+    expect(openTargetsFor('India -')).toStrictEqual(openTargetsFor('India'));
+  });
+});
+
 describe('renderSuggestion', () => {
   it('should render the path AS MATCHED, with the real path beneath it', () => {
     const el = renderFirst('Alpha/Delta/Echo');
@@ -429,6 +458,14 @@ describe('property terms', () => {
 
   it('should find nothing for a value no note holds', () => {
     expect(openTargetsFor('[isoCode:zz]')).toStrictEqual([]);
+  });
+
+  it('should leave out the notes a negated term finds', () => {
+    expect(openTargetsFor('[isoCode] -[isoCode:uk]')).toStrictEqual(['Reference/Language/English.md']);
+  });
+
+  it('should leave out the notes an excluded word names, beside a term', () => {
+    expect(openTargetsFor('[isoCode:uk] -sign')).toStrictEqual(['Reference/Language/Ukrainian.md']);
   });
 
   describe('value completion', () => {

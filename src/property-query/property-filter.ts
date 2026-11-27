@@ -95,7 +95,8 @@ export function checkPropertyQuery(params: CheckPropertyQueryParams): boolean {
 
   return params.query.groups.every((group) =>
     group.some((term) =>
-      checkTerm({
+      // A negated term is core Search's `-[...]`: it holds exactly where the plain term does not.
+      term.isNegated !== checkTerm({
         context: params.context,
         file: params.file,
         frontmatter,

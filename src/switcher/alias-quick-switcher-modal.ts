@@ -281,12 +281,19 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   public getSuggestions(query: string): SwitcherRow[] {
     const propertyQuery = parsePropertyQuery(query);
 
+    // The excluded words are a filter over the candidates, applied before any matching, so the segment matcher
+    // and its DP state never see them.
+    const { excludedWords } = propertyQuery;
+    const candidates = excludedWords.length === 0
+      ? this.candidates
+      : this.candidates.filter((candidate) => excludedWords.every((word) => !candidate.haystack.includes(word)));
+
     if (propertyQuery.groups.length === 0) {
-      const tokens = tokenizeQuery(query);
-      return tokens.length === 0 ? this.collectRecentSuggestions() : this.matchCandidates(this.candidates, tokens);
+      const tokens = tokenizeQuery(propertyQuery.pathQuery);
+      return tokens.length === 0 ? this.collectRecentSuggestions(candidates) : this.matchCandidates(candidates, tokens);
     }
 
-    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(propertyQuery)];
+    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(candidates, propertyQuery)];
   }
 
   public onChooseSuggestion(row: SwitcherRow, event_: KeyboardEvent | MouseEvent): void {
@@ -443,11 +450,12 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
    * With no path text beside the terms, every note the terms find is listed, recently opened first and then by
    * path. Folder rows are left out there, because the folder note's own row already stands for it.
    *
+   * @param candidates - The candidates the excluded words left.
    * @param propertyQuery - The parsed query.
    * @returns The note rows.
    */
-  private collectPropertySuggestions(propertyQuery: PropertyQuery): Suggestion[] {
-    const filtered = this.candidates.filter((candidate) => checkPropertyQuery({ context: this.propertyFilterContext, file: candidate.openTarget, query: propertyQuery }));
+  private collectPropertySuggestions(candidates: readonly Candidate[], propertyQuery: PropertyQuery): Suggestion[] {
+    const filtered = candidates.filter((candidate) => checkPropertyQuery({ context: this.propertyFilterContext, file: candidate.openTarget, query: propertyQuery }));
     const tokens = tokenizeQuery(propertyQuery.pathQuery);
 
     return tokens.length > 0 ? this.matchCandidates(filtered, tokens) : filtered
@@ -459,15 +467,21 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       .map((candidate) => ({ candidate, match: null, path: candidate.path }));
   }
 
-  private collectRecentSuggestions(): Suggestion[] {
+  /**
+   * The recently-opened list an empty path query shows, less what the excluded words drop.
+   *
+   * @param candidates - The candidates the excluded words left.
+   * @returns The recent rows, most recent first.
+   */
+  private collectRecentSuggestions(candidates: readonly Candidate[]): Suggestion[] {
     const suggestions: Suggestion[] = [];
-
+    const candidatesByPath = candidates === this.candidates ? this.candidatesByPath : new Map(candidates.map((candidate) => [candidate.path, candidate]));
     const seenPaths = new Set<string>();
 
     // A map rather than a scan per recent path: the candidate list is the whole vault, and the recent list
     // is walked on every open. The base class caps what is rendered, so nothing is capped here.
     for (const path of this.app.workspace.recentFileTracker.lastOpenFiles) {
-      const candidate = this.candidatesByPath.get(path);
+      const candidate = candidatesByPath.get(path);
 
       if (!candidate || seenPaths.has(path)) {
         continue;

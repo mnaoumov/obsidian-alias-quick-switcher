@@ -113,11 +113,15 @@ Matching is case-insensitive, and an unquoted key or value matches part of a wor
 | Plugin | Features | How `Alias Quick Switcher` differs |
 | --- | --- | --- |
 | [`Another Quick Switcher`](https://community.obsidian.md/plugins/obsidian-another-quick-switcher) | Configurable switchers; filename/alias matches; literal folder-path text | Different matching: aliases can represent folders and appear after folder segments |
+| [`Emoji Insensitive Search`](https://community.obsidian.md/plugins/emoji-insensitive-search) | Re-ranks the built-in switcher and link suggestions; ignores emoji in names and aliases when the query has none | Different approach: a separate switcher rather than a re-ranking of the built-in one; adds aliases in folder segments |
+| [`Fuzzy Chinese Pinyin`](https://community.obsidian.md/plugins/fuzzy-chinese-pinyin) | Pinyin file, command, heading and template search; path and tag terms; `linkText` property for headings and blocks | Different matching: aliases and titles in every path segment rather than pinyin readings of names |
 | [`Lemons Search`](https://community.obsidian.md/plugins/lemons-search) | Fuzzy finder; preview; separate path and name/alias searches | Different matching: combines paths and aliases segment by segment |
 | [`Omnisearch`](https://community.obsidian.md/plugins/omnisearch) | Ranked full-text search; notes, PDFs and images | Different target: file paths and aliases rather than document contents |
 | [`Quick Switcher++`](https://community.obsidian.md/plugins/darlal-switcher-plus) | Extended switcher modes; headings, symbols, tabs and commands; property titles | Narrower switcher focus: alias-aware matching in every path segment |
+| [`the-switcher`](https://community.obsidian.md/plugins/the-switcher) | Go to file by name, alias or folder; `Folder/name` queries; excluded words and quoted phrases; find and replace in files | Same goal for the file half: an alias may also stand for a folder, through its folder note; omits text search and replace |
+| [`Vault Spotlight`](https://community.obsidian.md/plugins/vault-spotlight) | Launcher for notes, commands, headings and folders; tag and property filters; saved searches; actions on results | Narrower: a switcher only; adds aliases and titles in every path segment |
 
-Last searched for similar plugins on 2026-10-26.
+Last searched for similar plugins on 2026-11-27.
 
 ## Installation
 

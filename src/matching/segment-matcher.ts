@@ -14,6 +14,13 @@ import {
   ensureNonNullable
 } from '@mnaoumov/typescript-lib/type-guards';
 
+import type { StrippedLabel } from './emoji.ts';
+
+import {
+  hasEmoji,
+  stripEmoji
+} from './emoji.ts';
+
 /**
  * How well a query segment matched one label. Higher is better, and the values are summed into
  * {@link PathMatch.qualityScore}.
@@ -343,6 +350,31 @@ interface LabelMatch {
 }
 
 /**
+ * Parameters for `matchLabel`.
+ */
+interface MatchLabelParams {
+  /**
+   * Whether the label's emoji are ignored, which holds while the query has none of its own.
+   */
+  readonly isEmojiInsensitive: boolean;
+
+  /**
+   * The label, in its original casing.
+   */
+  readonly label: string;
+
+  /**
+   * The per-segment match rule.
+   */
+  readonly mode: SegmentMatchMode;
+
+  /**
+   * The segment, already lower-cased.
+   */
+  readonly segment: string;
+}
+
+/**
  * Constructor parameters for {@link PathMatcher}. Declared out in full rather than derived from
  * {@link MatchPathParams}, so each member carries its own documentation.
  */
@@ -403,6 +435,10 @@ interface StateValue {
  * safe: it stays best under any suffix the state can still reach.
  */
 class PathMatcher {
+  /**
+   * Whether labels are compared without their emoji, which holds while the query has none of its own.
+   */
+  private readonly isEmojiInsensitive: boolean;
   private readonly leafIndex: number;
   private readonly mode: SegmentMatchMode;
   private readonly positionCount: number;
@@ -418,6 +454,7 @@ class PathMatcher {
     this.positionCount = params.positions.length;
     this.tokenCount = params.tokens.length;
     this.leafIndex = this.positionCount - 1;
+    this.isEmojiInsensitive = params.tokens.every((token) => !hasEmoji(token.text));
   }
 
   public match(): null | PathMatch {
@@ -560,7 +597,12 @@ class PathMatcher {
       segment = segment ? `${segment} ${token.text}` : token.text;
 
       for (const label of position.labels) {
-        const labelMatch = matchLabel(this.mode, segment, label.text);
+        const labelMatch = matchLabel({
+          isEmojiInsensitive: this.isEmojiInsensitive,
+          label: label.text,
+          mode: this.mode,
+          segment
+        });
 
         if (!labelMatch) {
           continue;
@@ -719,14 +761,34 @@ function compareWithinCandidate(a: PathMatch, b: PathMatch): number {
 }
 
 /**
- * Tests one query segment against one label.
+ * Tests one query segment against one label, ignoring the label's emoji while the query has none.
+ *
+ * The ranges still point into the ORIGINAL label, so the row highlights the text the user sees, emoji and
+ * all.
+ *
+ * @param params - The match rule, the segment and the label, and whether emoji are ignored.
+ * @returns How the segment matched, or `null` when it did not.
+ */
+function matchLabel(params: MatchLabelParams): LabelMatch | null {
+  const stripped = params.isEmojiInsensitive ? stripEmoji(params.label) : null;
+
+  if (!stripped) {
+    return matchLabelText(params.mode, params.segment, params.label);
+  }
+
+  const labelMatch = matchLabelText(params.mode, params.segment, stripped.text);
+  return labelMatch && { quality: labelMatch.quality, ranges: remapRanges(labelMatch.ranges, stripped) };
+}
+
+/**
+ * Tests one query segment against one label text, as it is.
  *
  * @param mode - The per-segment match rule.
  * @param segment - The segment, already lower-cased.
  * @param label - The label, in its original casing.
  * @returns How the segment matched, or `null` when it did not.
  */
-function matchLabel(mode: SegmentMatchMode, segment: string, label: string): LabelMatch | null {
+function matchLabelText(mode: SegmentMatchMode, segment: string, label: string): LabelMatch | null {
   const lowerCaseLabel = label.toLowerCase();
 
   if (lowerCaseLabel === segment) {
@@ -786,6 +848,37 @@ function matchSubsequence(segment: string, lowerCaseLabel: string): LabelMatch |
   }
 
   return { quality: LabelMatchQuality.Subsequence, ranges };
+}
+
+/**
+ * Maps ranges found in a stripped label back onto the original label. A range whose two ends straddle a
+ * removed emoji covers that emoji too, and ranges that come to touch or overlap are merged, so the row
+ * renders them as one run.
+ *
+ * @param ranges - The ranges inside the stripped text, in order.
+ * @param stripped - The stripped label.
+ * @returns The ranges inside the original label, in order.
+ */
+function remapRanges(ranges: readonly MatchRange[], stripped: StrippedLabel): MatchRange[] {
+  const remapped: MatchRange[] = [];
+
+  for (const range of ranges) {
+    const startIndex = ensureNonNullable(stripped.starts[range.startIndex], 'A range lies inside the stripped text');
+    const endIndex = ensureNonNullable(stripped.ends[range.startIndex + range.length - 1], 'A range lies inside the stripped text');
+    const previous = remapped.at(-1);
+
+    if (previous && startIndex <= previous.startIndex + previous.length) {
+      remapped[remapped.length - 1] = {
+        length: Math.max(previous.startIndex + previous.length, endIndex) - previous.startIndex,
+        startIndex: previous.startIndex
+      };
+      continue;
+    }
+
+    remapped.push({ length: endIndex - startIndex, startIndex });
+  }
+
+  return remapped;
 }
 
 /**

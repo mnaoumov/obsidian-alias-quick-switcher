@@ -92,6 +92,76 @@ describe('matchPath', () => {
     });
   });
 
+  describe('emoji in labels', () => {
+    it('should match a label without its emoji as a prefix hit, highlighting the original text', () => {
+      const match = matchPath({
+        mode: SegmentMatchMode.Substring,
+        positions: [buildPosition('📅 Calendar')],
+        tokens: tokenizeQuery('cal')
+      });
+      expect(match?.positions[0]).toMatchObject({
+        label: '📅 Calendar',
+        quality: LabelMatchQuality.Prefix,
+        ranges: [{ length: 3, startIndex: 3 }]
+      });
+    });
+
+    it('should match the whole label without its emoji as exact, in an alias too', () => {
+      const match = matchPath({
+        mode: SegmentMatchMode.Substring,
+        positions: [buildPosition('Diary', 'Plan 💪🏻')],
+        tokens: tokenizeQuery('plan')
+      });
+      expect(match?.tier).toBe(MatchTier.LeafAlias);
+      expect(match?.positions[0]).toMatchObject({
+        label: 'Plan 💪🏻',
+        quality: LabelMatchQuality.Exact,
+        ranges: [{ length: 4, startIndex: 0 }]
+      });
+    });
+
+    it('should let a run span the place where an emoji was, covering the emoji', () => {
+      const match = matchPath({
+        mode: SegmentMatchMode.Substring,
+        positions: [buildPosition('Alpha 🌲 Bravo')],
+        tokens: tokenizeQuery('alpha bravo')
+      });
+      expect(match?.positions[0]).toMatchObject({
+        quality: LabelMatchQuality.Exact,
+        ranges: [{ length: 'Alpha 🌲 Bravo'.length, startIndex: 0 }]
+      });
+    });
+
+    it('should merge fuzzy runs that land inside one grapheme', () => {
+      const match = matchPath({
+        mode: SegmentMatchMode.Fuzzy,
+        positions: [buildPosition('📅 Ce\u{301}x')],
+        tokens: tokenizeQuery('c\u{301}')
+      });
+      expect(match?.positions[0]?.ranges).toStrictEqual([{ length: 3, startIndex: 3 }]);
+    });
+
+    it('should split fuzzy runs that an emoji now separates', () => {
+      const match = matchPath({
+        mode: SegmentMatchMode.Fuzzy,
+        positions: [buildPosition('Alpha 🌲 Bravo')],
+        tokens: tokenizeQuery('ab')
+      });
+      expect(match?.positions[0]?.ranges).toStrictEqual([{ length: 1, startIndex: 0 }, { length: 1, startIndex: 9 }]);
+    });
+
+    it('should match exactly as before when the query holds an emoji', () => {
+      // The emoji on the FIRST segment switches the comparison off for the whole query, so `cal` is back to
+      // a substring of `📅 Calendar` rather than its prefix.
+      const match = matchPath({
+        mode: SegmentMatchMode.Substring,
+        positions: [buildPosition('🌲 Notes'), buildPosition('📅 Calendar')],
+        tokens: tokenizeQuery('🌲/cal')
+      });
+      expect(match?.positions[1]).toMatchObject({ quality: LabelMatchQuality.Substring, ranges: [{ length: 3, startIndex: 3 }] });
+    });
+  });
+
   it('should report which label satisfied each position', () => {
     const match = matchFixture('Alpha/Delta/Echo');
     expect(match?.positions.map((position) => position?.label ?? null)).toStrictEqual(['Alpha', 'Delta', 'Echo']);

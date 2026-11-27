@@ -109,6 +109,11 @@ describe('getSuggestions', () => {
     expect(notePathsFor('[isoCode:uk] sign')).toStrictEqual(['Reference/Language/Ukrainian Sign.md']);
   });
 
+  it('should leave out the notes an excluded word names, and those a negated term finds', () => {
+    expect(notePathsFor('[isoCode:uk] -SIGN')).toStrictEqual(['Reference/Language/Ukrainian.md']);
+    expect(notePathsFor('[isoCode:uk] -[isoCode:"uk"]')).toStrictEqual(['Reference/Language/Ukrainian Sign.md']);
+  });
+
   it('should match a link value by the alias of the note it points to', () => {
     expect(notePathsFor('[location:Київ]')).toStrictEqual(['Reference/Airport/Boryspil.md']);
   });

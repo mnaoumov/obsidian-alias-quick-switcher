@@ -77,6 +77,10 @@ Assign a hotkey to **`Alias Quick Switcher`: Open quick switcher** and type a pa
 
 Segments are separated by `/` or by spaces, and a partial path works: `Delta/Echo` is enough.
 
+### Leave notes out
+
+A word that starts with `-` leaves out every note it appears in: in its path, its name, an alias, a title or a link text. `Charlie -Archive` finds `Charlie` anywhere but in `Archive`, and `-Archive` alone lists the recent notes outside it. The word is matched as a plain, case-insensitive part of the text, whatever the match mode, and `-Alpha/Bravo` leaves out a folder path. A lone `-` does nothing, so the list does not jump while you type the word after it.
+
 ### Add an alias
 
 Run **`Alias Quick Switcher`: Add alias...** on any open note, in an editor or in Reading view, or pick **Add alias...** from a note's menu in the file explorer. Type the alias and it is added to the note's `aliases` property. When text is selected in the note's editor, the prompt starts with that text. An empty value, the note's own name and an alias the note already has are refused.
@@ -103,8 +107,9 @@ While you type a value, the values that property already holds across the vault 
 | `[status:Draft OR Published]` | either value; parentheses group |
 | `[status:Draft] OR [isoCode:uk]` | either term; two terms side by side must both hold |
 | `[isoCode:/^uk$/]` | a regular expression, for a key or a value |
+| `[status] -[status:Draft]` | `-` before a term: the term does not hold |
 
-Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. Two things core Search has are not supported here: parentheses around whole terms, and negating a term with `-`.
+Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
 
 ## See also
 

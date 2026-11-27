@@ -80,7 +80,9 @@ const PARITY_QUERIES = [
   '[num:4]',
   '[flag:true]',
   '[isoCode:/^uk$/]',
-  '[/iso/:uk]'
+  '[/iso/:uk]',
+  '[isoCode] -[isoCode:UKR]',
+  '[status] -[status:Draft]'
 ];
 
 interface SearchParams {

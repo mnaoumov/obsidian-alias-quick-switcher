@@ -35,7 +35,7 @@ You gave a note an alias so you could find it by the name you actually call it, 
 
 A copy of the vault ships with every release. You can access it via any of the following:
 
-1. Running the **`Alias Quick Switcher`: Open demo vault** command.
+1. Running the **`Alias Quick Switcher`: Open demo vault** command, on desktop. The command is not available on mobile, so use the next option there.
 2. Downloading `alias-quick-switcher-demo-vault.zip` from the [Releases](https://github.com/mnaoumov/obsidian-alias-quick-switcher/releases). It unzips into a single `alias-quick-switcher-demo-vault-<version>` folder.
 3. Browsing its source in [`demo-vault/`](./demo-vault/README.md) in this repository.
 

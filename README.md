@@ -77,6 +77,8 @@ Assign a hotkey to **`Alias Quick Switcher`: Open quick switcher** and type a pa
 
 Segments are separated by `/` or by spaces, and a partial path works: `Delta/Echo` is enough.
 
+Emoji in names, aliases and titles are skipped while your query has none, so `cal` finds `📅 Calendar` as if it started with `Calendar`. The row still shows the name with its emoji. Type an emoji yourself and names are matched as written.
+
 ### Leave notes out
 
 A word that starts with `-` leaves out every note it appears in: in its path, its name, an alias, a title or a link text. `Charlie -Archive` finds `Charlie` anywhere but in `Archive`, and `-Archive` alone lists the recent notes outside it. The word is matched as a plain, case-insensitive part of the text, whatever the match mode, and `-Alpha/Bravo` leaves out a folder path. A lone `-` does nothing, so the list does not jump while you type the word after it.
@@ -118,7 +120,7 @@ Matching is case-insensitive, and an unquoted key or value matches part of a wor
 | Plugin | Features | How `Alias Quick Switcher` differs |
 | --- | --- | --- |
 | [`Another Quick Switcher`](https://community.obsidian.md/plugins/obsidian-another-quick-switcher) | Configurable switchers; filename/alias matches; literal folder-path text | Different matching: aliases can represent folders and appear after folder segments |
-| [`Emoji Insensitive Search`](https://community.obsidian.md/plugins/emoji-insensitive-search) | Re-ranks the built-in switcher and link suggestions; ignores emoji in names and aliases when the query has none | Different approach: a separate switcher rather than a re-ranking of the built-in one; adds aliases in folder segments |
+| [`Emoji Insensitive Search`](https://community.obsidian.md/plugins/emoji-insensitive-search) | Re-ranks the built-in switcher and link suggestions; ignores emoji in names and aliases when the query has none | Different approach: a separate switcher rather than a re-ranking of the built-in one, with the same emoji skipping; adds aliases in folder segments |
 | [`Fuzzy Chinese Pinyin`](https://community.obsidian.md/plugins/fuzzy-chinese-pinyin) | Pinyin file, command, heading and template search; path and tag terms; `linkText` property for headings and blocks | Different matching: aliases and titles in every path segment rather than pinyin readings of names |
 | [`Lemons Search`](https://community.obsidian.md/plugins/lemons-search) | Fuzzy finder; preview; separate path and name/alias searches | Different matching: combines paths and aliases segment by segment |
 | [`Omnisearch`](https://community.obsidian.md/plugins/omnisearch) | Ranked full-text search; notes, PDFs and images | Different target: file paths and aliases rather than document contents |

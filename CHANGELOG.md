@@ -17,7 +17,7 @@ This release has 4 new features and 4 documentation changes. 9 maintenance commi
 
 ### New
 
-- add an Add alias command, seeded with the editor selection
+- add an `Add alias` command, seeded with the editor selection
 - find a file by the link texts that point at it
 - add a Report a bug command
 - find notes by property in the switcher and the [[ link suggester

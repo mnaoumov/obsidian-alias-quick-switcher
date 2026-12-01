@@ -18,6 +18,6 @@ export const { setup, teardown } = createSetup({
   enableCommunityPlugins: [ADVANCED_METADATA_CACHE_PLUGIN_ID],
   populate: async () => ({
     ...generatePerformanceVault(),
-    ...await getAdvancedMetadataCachePopulate()
+    ...(await getAdvancedMetadataCachePopulate())
   })
 });

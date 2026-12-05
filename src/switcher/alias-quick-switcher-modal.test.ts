@@ -23,22 +23,22 @@ vi.mock('@mnaoumov/obsidian-lib/plugin/plugin-context', () => ({
   }
 }));
 
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import type {
   PropertyValueCompletion,
   Suggestion,
   SwitcherSettings
 } from './alias-quick-switcher-modal.ts';
 
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { LabelIndex } from '../label-index/label-index.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { RankingMode } from '../matching/ranking.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { SegmentMatchMode } from '../matching/segment-matcher.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { PluginSettings } from '../settings/plugin-settings.ts';
-// eslint-disable-next-line import-x/first, import-x/imports-first -- vi.mock must precede imports.
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { AliasQuickSwitcherModal } from './alias-quick-switcher-modal.ts';
 
 /**

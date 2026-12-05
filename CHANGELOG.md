@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 2.3.0
+
+This release has 2 new features and 6 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- ignore emoji in names, aliases and titles when the query has none (ported from Emoji Insensitive Search)
+- leave notes out with a -word query term (ported from the-switcher)
+
+### Documentation
+
+- **agents:** say the seeded provider needs the same registry bag, not the same `obsidian-lib` major
+- **readme:** add the missing comma to the Debugging section
+- write command names as one code span
+- refresh the See also comparison
+- show Obsidian downloads and minimum Obsidian version badges
+- say the Open demo vault command is desktop-only
+
 ## 2.2.1
 
 This release has 4 documentation changes. 7 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

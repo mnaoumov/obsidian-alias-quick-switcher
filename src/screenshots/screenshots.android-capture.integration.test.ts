@@ -15,8 +15,9 @@
  *
  * **Every frame is taken with the soft keyboard up**, because every frame shows a focused search field and
  * that is what a phone looks like with one. See {@link shoot} for what raising it takes and why the
- * harness owns both halves. The consequence to accept: these four frames are **no longer
- * byte-reproducible**, since the status-bar clock and the battery indicator are now in them.
+ * harness owns both halves. A device frame carries the status bar, whose clock,
+ * battery and radio icons change on every run, so {@link shoot} paints that band out with
+ * `paintOutStatusBar` before captioning, which keeps the frames byte-reproducible.
  *
  * Split across several short `evalInObsidian` calls because one call is one `execute/sync`, which
  * WebDriver caps at 30 seconds — the wall this repo's eight cross-platform suites all hit on their first
@@ -40,6 +41,7 @@ import {
   captureDeviceScreenshot,
   evalInObsidian,
   labelScreenshot,
+  paintOutStatusBar,
   pollInObsidian,
   raiseSoftKeyboard,
   readPngDimensions,
@@ -76,6 +78,13 @@ const INPUT_SELECTOR = `${MODAL_SELECTOR} .prompt-input`;
  * and the shared `obsidian_test` AVD the cross-platform suites drive is a different size.
  */
 const AVD_NAME = 'obsidian_screenshots';
+
+/**
+ * The status bar's height on the `obsidian_screenshots` AVD, in framebuffer pixels: 24dp at density 320,
+ * measured on this suite's own device frames. The harness refuses to paint a band whose bottom row is not one
+ * flat color, so a stale number fails the capture rather than painting over the app.
+ */
+const STATUS_BAR_HEIGHT_IN_PIXELS = 48;
 
 /**
  * The frontmatter property frame 5 points the plugin at, and the value the staged `Charlie` carries under
@@ -348,7 +357,8 @@ async function shoot(index: number, caption: string): Promise<void> {
     deviceId
   });
 
-  const labeled = await labelScreenshot(bytes, { text: caption });
+  const painted = await paintOutStatusBar(bytes, { heightInPixels: STATUS_BAR_HEIGHT_IN_PIXELS });
+  const labeled = await labelScreenshot(painted, { text: caption });
 
   expect(readPngDimensions(labeled)).toStrictEqual({
     heightInPixels: HEIGHT_IN_PIXELS,

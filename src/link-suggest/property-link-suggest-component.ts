@@ -10,22 +10,9 @@ import type { LabelIndexComponent } from '../label-index/label-index-component.t
 
 import { PropertyLinkSuggest } from './property-link-suggest.ts';
 
-/**
- * Obsidian's editor-suggest manager, which the public API does not type. Measured on a real Obsidian 1.14:
- * `addSuggest` APPENDS to `suggests`, and the manager offers each keystroke to the suggesters in order and
- * stops at the first that triggers.
- */
-interface EditorSuggestManager {
-  readonly suggests: EditorSuggest<unknown>[];
-}
-
 interface PropertyLinkSuggestComponentConstructorParams {
   readonly app: App;
   readonly labelIndexComponent: LabelIndexComponent;
-}
-
-interface WorkspaceWithEditorSuggest {
-  readonly editorSuggest: EditorSuggestManager;
 }
 
 /**
@@ -57,7 +44,10 @@ export class PropertyLinkSuggestComponent extends ComponentEx {
         this.labelIndexComponent.refresh();
       }
     });
-    const { suggests } = castTo<WorkspaceWithEditorSuggest>(this.app.workspace).editorSuggest;
+    // Obsidian's editor-suggest manager, typed by `obsidian-typings`. Measured on a real Obsidian 1.14:
+    // `addSuggest` APPENDS to `suggests`, and the manager offers each keystroke to the suggesters in order and
+    // stops at the first that triggers.
+    const { suggests } = this.app.workspace.editorSuggest;
     suggests.unshift(castTo<EditorSuggest<unknown>>(suggest));
 
     this.register(() => {

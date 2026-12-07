@@ -54,7 +54,11 @@
     "unvalidated",
     "wdio",
     "wikilink",
-    "Київ"
+    "Київ",
+    "dprint",
+    "edgedriver",
+    "esbuild",
+    "geckodriver"
   ],
   "ignoreWords": [],
   "import": [],

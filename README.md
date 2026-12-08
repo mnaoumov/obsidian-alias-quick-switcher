@@ -2,116 +2,90 @@
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mnaoumov) [![GitHub release](https://img.shields.io/github/v/release/mnaoumov/obsidian-alias-quick-switcher)](https://github.com/mnaoumov/obsidian-alias-quick-switcher/releases) [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%27alias-quick-switcher%27%5D.downloads&label=Obsidian%20downloads)](https://community.obsidian.md/plugins/alias-quick-switcher) [![Minimum Obsidian version](https://img.shields.io/github/manifest-json/minAppVersion/mnaoumov/obsidian-alias-quick-switcher?label=Obsidian)](https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/main/manifest.json) [![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen)](https://github.com/mnaoumov/obsidian-alias-quick-switcher)
 
-You gave a note an alias so you could find it by the name you actually call it, and you gave its folder one too. Obsidian's quick switcher honours neither the moment you type a path: `Echo` finds the note, but `Alpha/Delta/Echo` finds nothing, because the built-in matches your query against the path **or** against an alias and never against a mixture of the two. This plugin matches segment by segment, where each segment may be satisfied by a real name **or** by an alias — the note's own, or the alias on a folder's folder note.
+Quick switcher that resolves aliases in every path segment, folder notes included.
 
 <!-- markdownlint-disable MD033 -->
 
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-1.png"><img src="images/screenshots/screenshot-desktop-1.png" alt="Matched by name — one line, nothing to explain" width="600"></a>
-
-<details>
-<summary>More screenshots</summary>
-
-<div>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-2.png"><img src="images/screenshots/screenshot-desktop-2.png" alt="Alpha/Delta/Echo finds Alpha/Bravo/Charlie — and says so" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-3.png"><img src="images/screenshots/screenshot-desktop-3.png" alt="A folder answers to its folder note’s alias" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-4.png"><img src="images/screenshots/screenshot-desktop-4.png" alt="A partial path is enough" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-5.png"><img src="images/screenshots/screenshot-desktop-5.png" alt="An alias and a title, each with its own marker" width="600"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-mobile-1.png"><img src="images/screenshots/screenshot-mobile-1.png" alt="Matched by name — one line, nothing to explain" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-mobile-2.png"><img src="images/screenshots/screenshot-mobile-2.png" alt="Alpha/Delta/Echo finds Alpha/Bravo/Charlie — and says so" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-mobile-3.png"><img src="images/screenshots/screenshot-mobile-3.png" alt="A folder answers to its folder note’s alias" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-mobile-4.png"><img src="images/screenshots/screenshot-mobile-4.png" alt="A partial path is enough" width="270"></a>
-<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-mobile-5.png"><img src="images/screenshots/screenshot-mobile-5.png" alt="An alias and a title, each with its own marker" width="270"></a>
-</div>
-
-</details>
+<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/films/alias-path.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mnaoumov/obsidian-alias-quick-switcher/HEAD/images/films/alias-path.png"><img src="images/films/alias-path.gif" alt="Type Alpha/Delta/Echo, the folder by its alias and the note by its alias, and the switcher finds Alpha/Bravo/Charlie and opens it" width="600"></picture></a>
 
 <!-- markdownlint-enable MD033 -->
 
-## Demo vault
+- Mix names and aliases in one path: `Alpha/Delta/Echo` finds `Alpha/Bravo/Charlie.md`, which Obsidian's own switcher cannot.
+- Folder aliases: a folder answers to the alias on its folder note, read from your existing [`folder-notes`](https://github.com/LostPaul/obsidian-folder-notes) setup.
+- Every row says why it matched: the path as you typed it, the real path under it, and a marker for each alias, title or link text used.
+- Find a note by a property, in core Search's syntax: `[isoCode:uk]`, in the switcher and in a `[[` link.
+- Real names still rank first, so the matches you get today keep their order, and Obsidian's own switcher is left alone.
 
-**The documentation is a demo vault.** Every feature has a note that explains what it does, with a worked example you can search yourself.
+## Quick start
 
-**[Start reading here](<./demo-vault/00 Start.md>)** — it is plain markdown, so it works on `GitHub` with nothing installed.
+1. Install the plugin from [the official Community Plugins repository](https://community.obsidian.md/plugins/alias-quick-switcher) and enable it. It asks to install [`Advanced Metadata Cache`](https://community.obsidian.md/plugins/advanced-metadata-cache), which it needs, in one click.
+2. Give the `Alias Quick Switcher: Open quick switcher` command a hotkey, or run it from the Command Palette.
+3. Type a path, using an alias for any folder or note in it: the real note opens.
 
-A copy of the vault ships with every release. You can access it via any of the following:
+The documentation is an interactive demo vault, with buttons that set up each walkthrough for you. You can open it by:
 
-1. Running the `Alias Quick Switcher: Open demo vault` command, on desktop. The command is not available on mobile, so use the next option there.
-2. Downloading `alias-quick-switcher-demo-vault.zip` from the [Releases](https://github.com/mnaoumov/obsidian-alias-quick-switcher/releases). It unzips into a single `alias-quick-switcher-demo-vault-<version>` folder.
-3. Browsing its source in [`demo-vault/`](./demo-vault/README.md) in this repository.
+1. [Browsing it online](https://mnaoumov.dev/obsidian-alias-quick-switcher/), with nothing installed.
+2. Running the `Alias Quick Switcher: Open demo vault` command, on desktop.
+3. Downloading `alias-quick-switcher-demo-vault.zip` from the [Releases](https://github.com/mnaoumov/obsidian-alias-quick-switcher/releases).
 
-## What it does
+## Feature tour
 
-Take `Alpha/Bravo/Charlie.md`, where `Charlie` is aliased `Echo` and the `Bravo` folder's folder note is aliased `Delta`. Obsidian's own switcher finds it from the first four queries and from none of the last three:
+### Aliases in every segment
 
-| Query | Built-in | This plugin |
-| --- | --- | --- |
-| `Alpha/Bravo/Charlie` | ✅ | ✅ |
-| `Alpha Bravo Charlie` | ✅ | ✅ |
-| `Bravo Charlie` | ✅ | ✅ |
-| `Echo` | ✅ | ✅ |
-| `Alpha/Bravo/Echo` | ❌ | ✅ |
-| `Alpha/Delta/Charlie` | ❌ | ✅ |
-| `Alpha/Delta/Echo` | ❌ | ✅ |
+Obsidian's switcher matches your query against a note's path or against one of its aliases, never a mix of the two, so `Echo` finds the note aliased `Echo` and `Alpha/Bravo/Echo` finds nothing. This switcher matches segment by segment, and each segment may be a real name or an alias. A partial path works too, and segments are separated by `/` or by spaces.
 
-**Folder aliases are the half nothing else does.** A folder has no frontmatter, so its alias lives on its folder note — and no switcher consults it. That matters most in the vaults where it is most needed: if your folder notes all share one name, the built-in cannot reach any of them by name at all, and their aliases are the only handle you have.
+<!-- markdownlint-disable MD033 -->
 
-**It reads your existing folder-note setup rather than inventing another one.** If the [Folder notes](https://github.com/LostPaul/obsidian-folder-notes) plugin is installed, its live configuration decides which note belongs to a folder — including a custom name and whether the note sits inside the folder or beside it. Nothing is copied into this plugin's settings, so reconfiguring that plugin needs no migration here.
+<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-2.png"><img src="images/screenshots/screenshot-desktop-2.png" alt="Alpha/Delta/Echo finds Alpha/Bravo/Charlie — and says so" width="600"></a>
 
-**Every row tells you why it matched, in the switcher's own visual language.** A hit reached through a folder alias is rendered as what you typed — `Alpha/Delta/Echo` — with the real path, `Alpha/Bravo/Charlie`, underneath it and the same alias marker Obsidian already puts on an alias hit. A row matched by real names alone shows one line, because there is nothing to explain. And a plain alias on the note itself looks exactly as it does in the built-in switcher, because it is the same row — this plugin extends that shape to the rest of the path rather than inventing a second one to learn.
+<!-- markdownlint-enable MD033 -->
 
-**A name that is not an alias says so.** Turn on the Titles module of [Advanced Metadata Cache](https://github.com/mnaoumov/obsidian-advanced-metadata-cache) and the value of each frontmatter property it lists — `title` by default — becomes another name a note answers to, ranked and rendered exactly as an alias is. The list lives in that plugin rather than in this one, so every plugin that reads titles agrees on it and you type `title` in one place. The marker on the row is what tells them apart, using Obsidian's own property icons: the alias arrow for `aliases`, the text glyph for a property, with the property's key in the tooltip. A row reached through both carries both markers, in the order the names appear in the path. (On a phone, touch and hold a marker for a second to see its tooltip.)
+More: [Matching](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/matching/)
 
-**A note is found by what other notes call it, too.** If a link to `Bravo.md` is written `[Alpha](Bravo.md)` or `[[Bravo|Alpha]]`, typing `Alpha` finds `Bravo`, though nobody added `Alpha` to its aliases. An attachment is found the same way by the text of its embeds, such as a caption on an image, once non-markdown files are offered. These texts come from the Link texts module of `Advanced Metadata Cache` (version 2.4.0 or later), which is on by default. They rank below every alias and title, and the row carries a link marker with `Link text` in its tooltip. A setting turns them off.
+### Folder aliases
 
-**Real names outrank aliases.** A result matched entirely by real names ranks above one that needed an alias, so the plugin never reorders the matches you already get today. That is the default ranking; the other one treats an alias as just another name and orders purely by how well the query matched, which surfaces alias hits sooner and gives that guarantee up. Both are a setting, as is whether a segment has to match as one unbroken run or only as characters in order.
+A folder has no properties, so its alias lives on its folder note, and no other switcher reads it. If your folder notes all share one name, those aliases are the only way to reach them by name. The plugin reads which note belongs to a folder from the live settings of the `Folder notes` plugin, so nothing is copied into its own settings.
 
-## Requirements
+<!-- markdownlint-disable MD033 -->
 
-This plugin requires [Advanced Metadata Cache](https://github.com/mnaoumov/obsidian-advanced-metadata-cache): it loads nothing until that plugin is installed and enabled, says why, and installs it in one click. It is required rather than optional because this switcher's whole design is a lookup index, and that plugin exists to keep the vault's metadata lookups indexed. Its Titles module is off until you turn it on. Its Link texts module is on by default, so from version 2.4.0 a note is also found by the texts of the links pointing at it; an older version leaves link texts out and everything else works as before.
+<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-3.png"><img src="images/screenshots/screenshot-desktop-3.png" alt="A folder answers to its folder note’s alias" width="600"></a>
 
-An `Extra label property` you configured in an earlier version is not lost. It is kept, and offered to `Advanced Metadata Cache` (version 1.1.0 or later) the next time both are loaded; you approve it in that plugin's own dialog. If you cancel, it stays kept and is offered again next time.
+<!-- markdownlint-enable MD033 -->
 
-## Usage
+More: [Matching](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/matching/)
 
-Assign a hotkey to `Alias Quick Switcher: Open quick switcher` and type a path. Obsidian's own quick switcher and its `Ctrl+O` are left exactly as they are — this plugin patches nothing, so you decide which of the two your muscle memory opens.
+### Titles and link texts
 
-Segments are separated by `/` or by spaces, and a partial path works: `Delta/Echo` is enough.
+Turn on the Titles module of `Advanced Metadata Cache` and a `title` property becomes another name a note answers to, ranked like an alias. A note is also found by the text of the links pointing at it, such as `[[Bravo|Alpha]]`, ranked below aliases and titles. Each row carries Obsidian's own property icons, so you can tell which kind of name matched.
 
-Emoji in names, aliases and titles are skipped while your query has none, so `cal` finds `📅 Calendar` as if it started with `Calendar`. The row still shows the name with its emoji. Type an emoji yourself and names are matched as written.
+<!-- markdownlint-disable MD033 -->
 
-### Leave notes out
+<a href="https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/images/screenshots/screenshot-desktop-5.png"><img src="images/screenshots/screenshot-desktop-5.png" alt="An alias and a title, each with its own marker" width="600"></a>
 
-A word that starts with `-` leaves out every note it appears in: in its path, its name, an alias, a title or a link text. `Charlie -Archive` finds `Charlie` anywhere but in `Archive`, and `-Archive` alone lists the recent notes outside it. The word is matched as a plain, case-insensitive part of the text, whatever the match mode, and `-Alpha/Bravo` leaves out a folder path. A lone `-` does nothing, so the list does not jump while you type the word after it.
+<!-- markdownlint-enable MD033 -->
 
-### Add an alias
+More: [Extra names](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/extra-names/), [Link texts](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/link-texts/)
 
-Run `Alias Quick Switcher: Add alias...` on any open note, in an editor or in Reading view, or pick **Add alias...** from a note's menu in the file explorer. Type the alias and it is added to the note's `aliases` property. When text is selected in the note's editor, the prompt starts with that text. An empty value, the note's own name and an alias the note already has are refused.
+### Properties
 
-### Find a note by a property
+Type a term in core Search's syntax, such as `[isoCode:uk]`, to list the notes whose property holds that value, so a code never has to become an alias to be found. Typed after `[[`, the same term picks a note and inserts an ordinary link to it. While you type a value, the values that property already holds are offered.
 
-Type a property term in core Search's own syntax to list the notes whose frontmatter holds a value: `[isoCode:uk]` finds the note with `isoCode: uk`, so a code never has to become an alias to be findable. Path text beside the term narrows the list: `[isoCode:uk] Reference`.
+More: [Properties](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/properties/)
 
-The same term works in a link. Type `[[` and then the term, as in `[[[iataCode:KBP]`, pick the note, and an ordinary link to it is inserted: `[[Boryspil]]`, in your usual link format. The term itself is never written into the note, so the link keeps working in a vault that does not have this plugin. Any other link text goes to Obsidian's own link suggestions as before.
+### Ranking and refining
 
-While you type a value, the values that property already holds across the vault are offered first; picking one completes the term.
+By default a match made of real names ranks above one that needed an alias, so the switcher never reorders the results you already get. A word starting with `-` leaves out the notes it appears in, and emoji in names are skipped while your query has none. The `Add alias...` command adds an alias to the open note.
 
-| Term | Finds notes where |
-| --- | --- |
-| `[isoCode:uk]` | `isoCode` contains `uk`: `uk`, `UKR` |
-| `[isoCode:"uk"]` | `isoCode` holds the whole word `uk`, not `UKR` |
-| `[city:"San Miguel de Allende"]` | a value with spaces, quoted |
-| `["birth place":Kyiv]` | a key with a space, `:` or `]` in it, quoted (an unquoted key with a space works too) |
-| `[quote:"say \"hi\""]` | a value with a quote in it, escaped with `\` |
-| `[langs:uk]` | any element of a list holds `uk` |
-| `[location:Київ]` | a link value points to a note whose name, alias or title is `Київ` |
-| `[isoCode]` | the property is there |
-| `[empty:null]` | the property is there and empty |
-| `[status:Draft OR Published]` | either value; parentheses group |
-| `[status:Draft] OR [isoCode:uk]` | either term; two terms side by side must both hold |
-| `[isoCode:/^uk$/]` | a regular expression, for a key or a value |
-| `[status] -[status:Draft]` | `-` before a term: the term does not hold |
+More: [Matching](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/matching/), [Algorithms](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/algorithms/)
 
-Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
+## Documentation
+
+- [Documentation](https://mnaoumov.dev/obsidian-alias-quick-switcher/): the demo vault as a website, one guide per feature.
+- [Settings](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/settings/): what is matched, what counts as a name, the matching algorithm and the ranking.
+- [Debugging](https://mnaoumov.dev/obsidian-lib/guides/debugging/): debug messages for this plugin (id: `alias-quick-switcher`) are hidden by default.
+- [Changelog](https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/CHANGELOG.md)
+- [Contributing](https://github.com/mnaoumov/obsidian-alias-quick-switcher/blob/HEAD/CONTRIBUTING.md)
+- [Beta versions](https://github.com/mnaoumov/obsidian-alias-quick-switcher/releases): install the latest beta with [BRAT](https://community.obsidian.md/plugins/obsidian42-brat), by clicking [Install via BRAT](https://intradeus.github.io/http-protocol-redirector?r=obsidian://brat?plugin=https://github.com/mnaoumov/obsidian-alias-quick-switcher).
 
 ## See also
 
@@ -129,32 +103,6 @@ Matching is case-insensitive, and an unquoted key or value matches part of a wor
 | [`Vault Spotlight`](https://community.obsidian.md/plugins/vault-spotlight) | Launcher for notes, commands, headings and folders; tag and property filters; saved searches; actions on results | Narrower: a switcher only; adds aliases and titles in every path segment |
 
 Last searched for similar plugins on 2026-11-27.
-
-## Installation
-
-The plugin is available in [the official Community Plugins repository](https://community.obsidian.md/plugins/alias-quick-switcher).
-
-### Beta versions
-
-To install the latest beta release of this plugin (regardless if it is available in [the official Community Plugins repository](https://community.obsidian.md) or not), follow these steps:
-
-1. Ensure you have the [BRAT plugin](https://community.obsidian.md/plugins/obsidian42-brat) installed and enabled.
-2. Click [Install via BRAT](https://intradeus.github.io/http-protocol-redirector?r=obsidian://brat?plugin=https://github.com/mnaoumov/obsidian-alias-quick-switcher).
-3. An Obsidian pop-up window should appear. In the window, click the `Add plugin` button once and wait a few seconds for the plugin to install.
-
-## Debugging
-
-By default, debug messages for this plugin (id: `alias-quick-switcher`) are hidden.
-
-If you need to enable them, refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
-
-## Changelog
-
-All notable changes to this project will be documented in the [CHANGELOG](./CHANGELOG.md).
-
-## Contributing
-
-Contributions are welcome — see [CONTRIBUTING](./CONTRIBUTING.md) to get set up.
 
 ## Support
 

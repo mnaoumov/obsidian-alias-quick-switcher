@@ -58,3 +58,7 @@ await require('/demoSetup.ts').setTitlesModuleEnabled(app, false);
 `Alpha/Delta/India` stops finding anything and `Alpha/Delta/Echo` goes on working — the property is a name only while the module is reading it.
 
 Add more properties to the module's list and each is read the same way, each with its own key in the tooltip. It applies to folder notes as well as notes: a folder whose folder note carries a `title` answers to it the same way `Alpha/Bravo` answers to `Delta`.
+
+## A setting from an earlier version
+
+An `Extra label property` you configured in an earlier version is not lost. It is kept, and offered to `Advanced Metadata Cache` (version 1.1.0 or later) the next time both are loaded; you approve it in that plugin's own dialog. If you cancel, it stays kept and is offered again next time.

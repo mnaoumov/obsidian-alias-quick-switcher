@@ -44,6 +44,26 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[isoCode:uk OR en]');
 
 `OR`, parentheses, double quotes for a whole word or a value with spaces (`[city:"San Miguel de Allende"]`), and `/regex/` all work the way they do in core Search.
 
+## Every term
+
+| Term | Finds notes where |
+| --- | --- |
+| `[isoCode:uk]` | `isoCode` contains `uk`: `uk`, `UKR` |
+| `[isoCode:"uk"]` | `isoCode` holds the whole word `uk`, not `UKR` |
+| `[city:"San Miguel de Allende"]` | a value with spaces, quoted |
+| `["birth place":Kyiv]` | a key with a space, `:` or `]` in it, quoted (an unquoted key with a space works too) |
+| `[quote:"say \"hi\""]` | a value with a quote in it, escaped with `\` |
+| `[langs:uk]` | any element of a list holds `uk` |
+| `[location:Київ]` | a link value points to a note whose name, alias or title is `Київ` |
+| `[isoCode]` | the property is there |
+| `[empty:null]` | the property is there and empty |
+| `[status:Draft OR Published]` | either value; parentheses group |
+| `[status:Draft] OR [isoCode:uk]` | either term; two terms side by side must both hold |
+| `[isoCode:/^uk$/]` | a regular expression, for a key or a value |
+| `[status] -[status:Draft]` | `-` before a term: the term does not hold |
+
+Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
+
 ## In a link
 
 In any note, type `[[` and then the term, as in `[[[isoCode:uk]`, and pick `Ukrainian`. An ordinary link, `[[Ukrainian]]`, is inserted in your usual link format. The term itself never reaches the note, so the link keeps working in a vault without this plugin.

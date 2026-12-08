@@ -63,7 +63,8 @@
     "linejoin",
     "nvmrc",
     "resvg",
-    "satteri"
+    "satteri",
+    "sidedock"
   ],
   "ignoreWords": [],
   "import": [],

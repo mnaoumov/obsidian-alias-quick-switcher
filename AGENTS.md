@@ -65,6 +65,13 @@ Measured on the vault this plugin was written for: 36,315 notes, 18,763 folders,
 - 91% of ancestor positions have exactly one label, so the segment walk usually has no branching. Anything that makes every position do folder-note work per keystroke throws that away.
 - The label index memoizes lazily and is invalidated by events, so `resolveFolderNote` is called once per folder per switcher session — never per candidate per keystroke. `label-index.test.ts` asserts this by counting `resolveName` calls, and `switcher-latency.desktop-performance.integration.test.ts` measures the result at scale.
 
+## The documentation site
+
+- **`https://mnaoumov.dev/obsidian-alias-quick-switcher/` is the demo vault, built by `npm run docs:build`** (`@mnaoumov/obsidian-dev-toolkit`'s `buildPluginDocsSite`, configured in `scripts/docs-site-config.ts`). `00 Start.md` is the index and every numbered root note a guide page, so the README's `More:` and Documentation links point at `guides/<slug>/`, the slug being the note name without its number. Rename a note and those links break.
+- **`.github/workflows/build-pages.yml` deploys it** on a published release and on a manual dispatch from `main` (`gh workflow run build-pages.yml --ref main`). Pages takes its source from `GitHub Actions`. The build owns `docs/src/content/docs/index.md`, `guides/`, `vault/`, `docs/public/vault-files/` and `docs/public/og/`, all gitignored.
+- **`06 Link texts.md` embeds `Materials/Sketch.png`, so the build needs `obsidian-dev-toolkit` 14.3.0 or later.** Earlier releases wrote an image embed as a page-relative URL that `Astro` fails on (`ImageNotFound`). Do not drop the embed to get round a build failure: its caption is the link text that note demonstrates.
+- **A local `npm run docs:build` also sets the repository's `GitHub` homepage** to the site (`repoHomepage: 'set'`).
+
 ## Deviations from the standard plugin architecture
 
 The workspace convention is that all plugins share the same architecture; intentional deviations are documented here.

@@ -18,8 +18,18 @@ const DEMO_VAULT_TEST_FILES = 'src/**/*.demo-vault.integration.test.ts';
  * NONE of the standard project globs: capturing is an explicit operation (`npm run capture:screenshots`),
  * not something every test run does, and it opens a window and leaves a modal on screen to photograph it.
  */
-const DESKTOP_CAPTURE_TEST_FILES = 'src/**/*.desktop-capture.integration.test.ts';
+const DESKTOP_CAPTURE_TEST_FILES = 'src/screenshots/*.desktop-capture.integration.test.ts';
 const ANDROID_CAPTURE_TEST_FILES = 'src/**/*.android-capture.integration.test.ts';
+
+/**
+ * The README's demo films, which write PNG frames into `demo-films/` for `encode-demo-films`
+ * (`npm run capture:films`).
+ *
+ * They share the `*.desktop-capture.` suffix with the desktop store shots, so each of the two desktop
+ * capture projects names its folder: refreshing the screenshots must not re-record the film, and the other
+ * way round.
+ */
+const FILMS_CAPTURE_DESKTOP_TEST_FILES = 'src/captures/*.desktop-capture.integration.test.ts';
 
 /**
  * The AVD the mobile frames are taken on: 900x1600 at density 320, which is exactly the size the community
@@ -96,6 +106,15 @@ export const config = defineObsidianPluginVitestConfig({
           ...context.desktop,
           include: [DESKTOP_CAPTURE_TEST_FILES],
           name: 'capture-screenshots:desktop',
+          testTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS
+        }
+      },
+      {
+        test: {
+          ...context.desktop,
+          hookTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS,
+          include: [FILMS_CAPTURE_DESKTOP_TEST_FILES],
+          name: 'capture-films:desktop',
           testTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS
         }
       },

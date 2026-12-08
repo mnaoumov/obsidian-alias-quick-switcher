@@ -58,7 +58,13 @@
     "dprint",
     "edgedriver",
     "esbuild",
-    "geckodriver"
+    "geckodriver",
+    "linecap",
+    "linejoin",
+    "nvmrc",
+    "resvg",
+    "satteri",
+    "sidedock"
   ],
   "ignoreWords": [],
   "import": [],

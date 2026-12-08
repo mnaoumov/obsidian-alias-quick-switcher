@@ -59,6 +59,18 @@ A result matched entirely by real names ranks above one that needed an alias. Ty
 
 This plugin registers one command and patches nothing. `Ctrl/Cmd + O` keeps opening Obsidian's built-in switcher, so you can hold both and decide which one your hotkey opens.
 
+## Leave notes out
+
+A word that starts with `-` leaves out every note it appears in: in its path, its name, an alias, a title or a link text. `Charlie -Archive` finds `Charlie` anywhere but in `Archive`, and `-Archive` alone lists the recent notes outside it. The word is matched as a plain, case-insensitive part of the text, whatever the match mode, and `-Alpha/Bravo` leaves out a folder path. A lone `-` does nothing, so the list does not jump while you type the word after it.
+
+## Emoji
+
+Emoji in names, aliases and titles are skipped while your query has none, so `cal` finds `📅 Calendar` as if it started with `Calendar`. The row still shows the name with its emoji. Type an emoji yourself and names are matched as written.
+
+## Add an alias
+
+Run `Alias Quick Switcher: Add alias...` on any open note, in an editor or in Reading view, or pick **Add alias...** from a note's menu in the file explorer. Type the alias and it is added to the note's `aliases` property. When text is selected in the note's editor, the prompt starts with that text. An empty value, the note's own name and an alias the note already has are refused.
+
 ## Folder notes
 
 A folder has no frontmatter of its own, so its aliases live on its **folder note** — the note that describes the folder. This vault uses the default convention, `Alpha/Bravo/Bravo.md`, but the plugin does not assume it: if the [Folder notes](https://github.com/LostPaul/obsidian-folder-notes) plugin is installed, its live configuration decides which note belongs to a folder, including a custom name and whether the note sits inside the folder or beside it. Nothing is copied into this plugin's settings, so reconfiguring that plugin needs no migration here.

@@ -1,6 +1,6 @@
 # Link texts
 
-A note is often called something other than its name in the links that point at it, and nobody ever adds that name to its `aliases`. This switcher finds a note by those link texts too. An attachment has no frontmatter at all, so the text of the embeds that show it is the only other name it can have.
+A note is often called something other than its name in the links that point at it, and nobody ever adds that name to its `aliases`. This switcher finds a note by those link texts too. An attachment has no properties at all, so the text of the embeds that show it is the only other name it can have.
 
 ## The fixture
 

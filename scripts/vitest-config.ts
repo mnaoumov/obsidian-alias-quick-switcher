@@ -50,6 +50,12 @@ const APPIUM_URL = 'http://localhost:4723';
 const GLOBAL_SETUP_FILE = './scripts/vitest-global-setup.ts';
 
 /**
+ * Registers the renderer-side resolver that merges `@mnaoumov/obsidian-lib` into an `evalInObsidian` closure's
+ * `lib`, read from the harness plugin the global setups seed.
+ */
+const INTEGRATION_TEST_SETUP_FILE = '@mnaoumov/obsidian-dev-toolkit/integration-test-setup';
+
+/**
  * The screenshots AVD is cold-booted and rarely used, so Obsidian's first layout on it is far slower than
  * on the well-warmed shared one; the 90s default expires while it is still starting up.
  */
@@ -83,6 +89,9 @@ export const config = defineObsidianPluginVitestConfig({
     context.desktop.globalSetup = [GLOBAL_SETUP_FILE];
     context.desktopAfterLayoutReadyGlobalSetup = ['./scripts/vitest-global-setup-after-layout-ready.ts'];
     context.android.globalSetup = [GLOBAL_SETUP_FILE];
+    for (const project of [context.android, context.desktop]) {
+      project.setupFiles = [...toArray(project.setupFiles), INTEGRATION_TEST_SETUP_FILE];
+    }
 
     return [
       {
@@ -130,3 +139,10 @@ export const config = defineObsidianPluginVitestConfig({
     ];
   }
 });
+
+function toArray(value: string | string[] | undefined): string[] {
+  if (value === undefined) {
+    return [];
+  }
+  return Array.isArray(value) ? value : [value];
+}

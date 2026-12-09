@@ -86,6 +86,17 @@ beforeAll(async () => {
 
   await applyObsidianTheme({ theme: 'dark', vaultPath: vaultPath() });
 
+  // Set through the harness rather than `vault.setConfig`, so a late `vault.reloadConfig` cannot undo them
+  // before the film is shot. The vault is a throwaway, so nothing restores them.
+  await evalInObsidian({
+    async callback({ app, lib: { useVaultConfig } }): Promise<void> {
+      await useVaultConfig({ values: { propertiesInDocument: 'hidden', showInlineTitle: false } });
+      app.updateInlineTitleDisplay();
+      app.workspace.updateOptions();
+    },
+    vaultPath: vaultPath()
+  });
+
   await pollInObsidian({
     input: { pluginId: PLUGIN_ID },
     poll({ app, pluginId }): boolean {
@@ -99,11 +110,6 @@ beforeAll(async () => {
         && Boolean(app.metadataCache.getFileCache(leaf)?.frontmatter);
     },
     start({ app }): void {
-      app.vault.setConfig('showInlineTitle', false);
-      app.updateInlineTitleDisplay();
-      app.vault.setConfig('propertiesInDocument', 'hidden');
-      app.workspace.updateOptions();
-
       // The vault switcher would show the harness's generated `temp-vault-XXXXXX` name.
       const style = createEl('style');
       style.textContent = '.workspace-drawer-vault-switcher, .workspace-drawer-header-switcher, .workspace-sidedock-vault-profile { visibility: hidden; }';

@@ -218,7 +218,7 @@ async function pickEditorSuggestion(expectedRow: string): Promise<void> {
 
 async function searchWithCore(params: SearchParams): Promise<string[]> {
   return await evalInObsidian({
-    async callback({ app, folder, query, settleInMilliseconds }): Promise<string[]> {
+    async callback({ app, folder, lib: { getLoadedViewOfType }, query, settleInMilliseconds }): Promise<string[]> {
       // Core Search has no public API, so its own plugin instance is asked, the way its "Search" command does.
       const globalSearch = app.internalPlugins.getPluginById('global-search');
       if (!globalSearch) {
@@ -231,9 +231,8 @@ async function searchWithCore(params: SearchParams): Promise<string[]> {
       let stableSince = Date.now();
       for (;;) {
         await sleep(100);
-        const view = app.workspace.getLeavesOfType('search')[0]?.view;
         // A view still deferred has no result list yet, which reads as no results until it loads.
-        const resultFiles = view && 'dom' in view ? [...view.dom.resultDomLookup.keys()] : [];
+        const resultFiles = [...(getLoadedViewOfType(app, 'search')?.dom.resultDomLookup.keys() ?? [])];
         const paths = resultFiles.map((file) => file.path.slice(folder.length + 1)).sort();
         const current = JSON.stringify(paths);
         if (current !== previous) {

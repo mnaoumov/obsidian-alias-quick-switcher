@@ -8,12 +8,12 @@
 import { createSetup } from 'obsidian-integration-testing/vitest-global-setup-plugin';
 
 import {
-  ADVANCED_METADATA_CACHE_PLUGIN_ID,
-  getAdvancedMetadataCachePopulate
-} from './helpers/advanced-metadata-cache-seed.ts';
+  getIntegrationFixturePopulate,
+  INTEGRATION_FIXTURE_PLUGIN_IDS
+} from './helpers/integration-fixture-plugins.ts';
 
 export const { setup, teardown } = createSetup({
-  enableCommunityPlugins: [ADVANCED_METADATA_CACHE_PLUGIN_ID],
+  enableCommunityPlugins: INTEGRATION_FIXTURE_PLUGIN_IDS,
   pluginEnableTiming: 'after-layout-ready',
-  populate: getAdvancedMetadataCachePopulate
+  populate: getIntegrationFixturePopulate
 });

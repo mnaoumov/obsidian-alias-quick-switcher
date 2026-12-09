@@ -242,6 +242,16 @@ async function openSwitcher(query: string): Promise<string[]> {
         throw new TypeError('The switcher has no input.');
       }
 
+      // A blinking caret and any transition still running decide what the framebuffer holds at the
+      // instant it is read: two runs on an unchanged tree differed in the caret's 2x38 pixels and by one
+      // level across the header. Freezing both keeps the field focused, which raising the keyboard needs,
+      // and makes the frame byte-reproducible.
+      if (!document.querySelector('#capture-freeze')) {
+        const style = document.createElement('style');
+        style.id = 'capture-freeze';
+        style.textContent = '*, *::before, *::after { animation: none !important; caret-color: transparent !important; transition: none !important; }';
+        document.head.append(style);
+      }
       input.value = currentQuery;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     },

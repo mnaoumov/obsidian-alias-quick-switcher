@@ -1,15 +1,30 @@
+import type { PluginSettingsTabBaseConstructorParams } from '@mnaoumov/obsidian-lib/plugin/plugin-settings-tab';
 import type { SettingDefinitionItem } from 'obsidian';
 
 import { appendCodeBlock } from '@mnaoumov/obsidian-lib/html-element';
 import { PluginSettingsTabBase } from '@mnaoumov/obsidian-lib/plugin/plugin-settings-tab';
 import { noop } from '@mnaoumov/typescript-lib/function';
 
+import type { SwitcherReplacementComponent } from '../switcher/switcher-replacement-component.ts';
 import type { PluginSettings } from './plugin-settings.ts';
 
 import { RankingMode } from '../matching/ranking.ts';
 import { SegmentMatchMode } from '../matching/segment-matcher.ts';
 
+interface PluginSettingsTabConstructorParams extends PluginSettingsTabBaseConstructorParams<PluginSettings> {
+  readonly switcherReplacementComponent: SwitcherReplacementSettingTextProvider;
+}
+
+type SwitcherReplacementSettingTextProvider = Pick<SwitcherReplacementComponent, 'getSettingDescription' | 'getSettingName'>;
+
 export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
+  private readonly switcherReplacementComponent: SwitcherReplacementSettingTextProvider;
+
+  public constructor(params: PluginSettingsTabConstructorParams) {
+    super(params);
+    this.switcherReplacementComponent = params.switcherReplacementComponent;
+  }
+
   protected override getSettingDefinitionItems(): SettingDefinitionItem[] {
     return [
       this.settingEx({
@@ -155,6 +170,16 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
         render: (setting) => {
           setting.addToggle((toggle) => {
             this.bind({ propertyName: 'shouldMatchLinkTexts', valueComponent: toggle });
+          });
+        }
+      }),
+      this.settingEx({
+        desc: this.switcherReplacementComponent.getSettingDescription(),
+        name: this.switcherReplacementComponent.getSettingName(),
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            // The replacement re-reads the setting on every save, so the toggle needs no `onChanged`.
+            this.bind({ propertyName: 'shouldReplaceQuickSwitcher', valueComponent: toggle });
           });
         }
       })

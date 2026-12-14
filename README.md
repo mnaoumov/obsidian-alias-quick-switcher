@@ -14,12 +14,12 @@ Quick switcher that resolves aliases in every path segment, folder notes include
 - Folder aliases: a folder answers to the alias on its folder note, read from your existing [`folder-notes`](https://github.com/LostPaul/obsidian-folder-notes) setup.
 - Every row says why it matched: the path as you typed it, the real path under it, and a marker for each alias, title or link text used.
 - Find a note by a property, in core Search's syntax: `[isoCode:uk]`, in the switcher and in a `[[` link.
-- Real names still rank first, so the matches you get today keep their order, and Obsidian's own switcher is left alone.
+- Real names still rank first, so the matches you get today keep their order, and Obsidian's own switcher is left alone unless you turn on `Replace the built-in Quick switcher`, which makes `Mod+O` open this one.
 
 ## Quick start
 
 1. Install the plugin from [the official Community Plugins repository](https://community.obsidian.md/plugins/alias-quick-switcher) and enable it. It asks to install [`Advanced Metadata Cache`](https://community.obsidian.md/plugins/advanced-metadata-cache), which it needs, in one click.
-2. Give the `Alias Quick Switcher: Open quick switcher` command a hotkey, or run it from the Command Palette.
+2. Give the `Alias Quick Switcher: Open quick switcher` command a hotkey, or turn on `Replace the built-in Quick switcher` in its settings so `Mod+O` opens it, or run it from the Command Palette.
 3. Type a path, using an alias for any folder or note in it: the real note opens.
 
 The documentation is an interactive demo vault, with buttons that set up each walkthrough for you. You can open it by:

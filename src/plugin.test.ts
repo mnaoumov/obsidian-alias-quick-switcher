@@ -30,6 +30,7 @@ import { PropertyLinkSuggestComponent } from './link-suggest/property-link-sugge
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
 import { AliasQuickSwitcherComponent } from './switcher/alias-quick-switcher-component.ts';
+import { SwitcherReplacementComponent } from './switcher/switcher-replacement-component.ts';
 
 /*
  * The real `PluginBase` (from `@mnaoumov/obsidian-lib`) drives the lifecycle here —
@@ -145,6 +146,13 @@ vi.mock('./switcher/alias-quick-switcher-component.ts', () => ({
   })
 }));
 
+vi.mock('./switcher/switcher-replacement-component.ts', () => ({
+  // eslint-disable-next-line prefer-arrow-callback, func-names -- mock must be constructable with `new` and return a real loadable Component.
+  SwitcherReplacementComponent: vi.fn(function () {
+    return new Component();
+  })
+}));
+
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { Plugin } from './plugin.ts';
 
@@ -224,6 +232,20 @@ describe('Plugin', () => {
     expect(LabelIndexComponent).toHaveBeenCalledOnce();
     expect(AliasQuickSwitcherComponent).toHaveBeenCalledOnce();
     expect(PropertyLinkSuggestComponent).toHaveBeenCalledOnce();
+  });
+
+  it('should hand the built-in Quick switcher replacement the plugin identity, and its setting text to the settings tab', async () => {
+    const appOriginal = app.asOriginalType__();
+    const plugin = new Plugin(appOriginal, manifest);
+    await plugin.onload();
+
+    expect(SwitcherReplacementComponent).toHaveBeenCalledWith(expect.objectContaining({
+      app: appOriginal,
+      pluginId: manifest.id,
+      pluginName: manifest.name
+    }));
+    const switcherReplacementComponent: unknown = vi.mocked(SwitcherReplacementComponent).mock.results[0]?.value;
+    expect(PluginSettingsTab).toHaveBeenCalledWith(expect.objectContaining({ switcherReplacementComponent }));
   });
 
   it('should register the add alias, report bug and open demo vault command handlers', async () => {

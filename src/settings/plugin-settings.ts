@@ -60,4 +60,12 @@ export class PluginSettings {
    * On by default: it only adds results, every one ranked below the names the note was given.
    */
   public shouldMatchLinkTexts = true;
+
+  /**
+   * Whether the built-in Quick switcher's `switcher:open` command, and every hotkey on it (`Mod+O` by default), opens
+   * this plugin's switcher instead.
+   *
+   * Off by default: installing the plugin leaves the built-in switcher exactly as it was.
+   */
+  public shouldReplaceQuickSwitcher = false;
 }

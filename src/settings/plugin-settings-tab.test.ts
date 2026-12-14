@@ -40,7 +40,8 @@ const EXPECTED_BOUND_KEYS: (keyof PluginSettings)[] = [
   'segmentMatchMode',
   'shouldIncludeFolders',
   'shouldIncludeNonMarkdownFiles',
-  'shouldMatchLinkTexts'
+  'shouldMatchLinkTexts',
+  'shouldReplaceQuickSwitcher'
 ];
 
 describe('PluginSettingsTab', () => {
@@ -84,9 +85,18 @@ describe('PluginSettingsTab', () => {
       })
     });
 
+    const switcherReplacementComponent = {
+      getSettingDescription: (): DocumentFragment =>
+        createFragment((fragment) => {
+          fragment.appendText('Quick switcher description');
+        }),
+      getSettingName: (): string => 'Replace the built-in Quick switcher'
+    };
+
     return new PluginSettingsTab({
       plugin,
-      pluginSettingsComponent
+      pluginSettingsComponent,
+      switcherReplacementComponent
     });
   }
 
@@ -137,6 +147,12 @@ describe('PluginSettingsTab', () => {
 
     callDisplay(tab);
     expect(getBoundKeys()).not.toContain('proposedTitlePropertyName');
+  });
+
+  it('should name the replacement setting with the replacement component text', () => {
+    const tab = createTab();
+    const definition = tab.getSettingDefinitions().at(-1);
+    expect(definition).toMatchObject({ name: 'Replace the built-in Quick switcher' });
   });
 
   it('should bind every setting exactly once', () => {

@@ -9,6 +9,11 @@ import type { PluginSettings } from '../settings/plugin-settings.ts';
 
 import { AliasQuickSwitcherModal } from './alias-quick-switcher-modal.ts';
 
+/**
+ * The id this plugin registers its switcher command under, without the `<pluginId>:` prefix Obsidian adds.
+ */
+export const OPEN_SWITCHER_COMMAND_ID = 'open';
+
 interface AliasQuickSwitcherComponentConstructorParams {
   readonly app: App;
   readonly commandRegistrar: CommandRegistrar;
@@ -19,9 +24,10 @@ interface AliasQuickSwitcherComponentConstructorParams {
 /**
  * Owns the plugin's entry point.
  *
- * There is exactly one, and it is deliberately a plain command rather than a takeover of Obsidian's own
- * quick switcher: the built-in and its hotkey are never patched, so the user decides which switcher
- * their muscle memory opens by assigning the hotkey themselves.
+ * There is exactly one, a plain command. While the `Replace the built-in Quick switcher` setting is off (the
+ * default), the built-in and its hotkey are never patched, so the user decides which switcher their muscle memory
+ * opens by assigning the hotkey themselves. Turning the setting on is the one way the built-in's `switcher:open`, and
+ * every hotkey on it, comes to open this command instead; `SwitcherReplacementComponent` owns that.
  */
 export class AliasQuickSwitcherComponent extends ComponentEx {
   private readonly app: App;
@@ -42,7 +48,7 @@ export class AliasQuickSwitcherComponent extends ComponentEx {
 
     this.commandRegistrar.addCommand({
       callback: this.openSwitcher.bind(this),
-      id: 'open',
+      id: OPEN_SWITCHER_COMMAND_ID,
       name: 'Open quick switcher'
     });
   }

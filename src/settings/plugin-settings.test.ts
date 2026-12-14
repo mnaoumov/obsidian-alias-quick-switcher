@@ -24,6 +24,11 @@ describe('PluginSettings', () => {
     expect(settings.shouldMatchLinkTexts).toBe(true);
   });
 
+  it('should leave the built-in Quick switcher alone by default', () => {
+    const settings = new PluginSettings();
+    expect(settings.shouldReplaceQuickSwitcher).toBe(false);
+  });
+
   it('should have nothing waiting to be handed over on a fresh install', () => {
     const settings = new PluginSettings();
     expect(settings.proposedTitlePropertyName).toBeNull();

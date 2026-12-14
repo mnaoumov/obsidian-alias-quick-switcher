@@ -23,6 +23,7 @@ import { PropertyLinkSuggestComponent } from './link-suggest/property-link-sugge
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
 import { AliasQuickSwitcherComponent } from './switcher/alias-quick-switcher-component.ts';
+import { SwitcherReplacementComponent } from './switcher/switcher-replacement-component.ts';
 
 export class Plugin extends PluginBase {
   /**
@@ -54,12 +55,22 @@ export class Plugin extends PluginBase {
       })
     );
     this.pluginSettingsComponent = pluginSettingsComponent;
+    const switcherReplacementComponent = this.addChild(
+      new SwitcherReplacementComponent({
+        app: this.app,
+        pluginId: this.manifest.id,
+        pluginName: this.manifest.name,
+        pluginNoticeComponent: this.pluginNoticeComponent,
+        pluginSettingsComponent
+      })
+    );
     this.addChild(
       new PluginSettingsTabComponent({
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,
-          pluginSettingsComponent
+          pluginSettingsComponent,
+          switcherReplacementComponent
         })
       })
     );

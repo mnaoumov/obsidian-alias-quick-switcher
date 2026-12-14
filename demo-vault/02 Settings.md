@@ -2,6 +2,12 @@
 
 Open **Settings -> Community plugins -> `Alias Quick Switcher`** to see the settings tab. Each option below lists the setting key stored in the plugin's `data.json`.
 
+## Opening the switcher
+
+- `shouldReplaceQuickSwitcher`
+  - shown as **Replace the built-in Quick switcher**. Off by default, so installing this plugin leaves Obsidian's own switcher exactly as it was. On, the built-in's `Quick switcher: Open quick switcher` command opens this switcher instead: `Mod+O` and any other hotkey you gave it, the **Go to file** link on an empty tab, and the mobile toolbar button. The built-in command leaves the Command Palette, so it is not listed twice, but stays in **Settings -> Hotkeys** with your hotkey on it. The built-in's own ribbon button keeps opening the built-in switcher; hide it from the ribbon's right-click menu if you want only this one.
+  - while the built-in **Quick switcher** core plugin is on and this setting is off, the plugin asks once which you prefer: replace the built-in, disable it, or keep both.
+
 ## What is matched
 
 - `shouldIncludeFolders`

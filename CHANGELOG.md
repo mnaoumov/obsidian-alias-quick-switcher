@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2.4.0
+
+This release has 2 new features and 4 documentation changes. 12 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **settings:** link the update notice straight to the repository changelog
+- **settings:** replace the built-in Quick switcher, off by default
+
+### Documentation
+
+- gloss properties as the YAML frontmatter once per page
+- **readme:** migrate to the four-audience skeleton
+- add the alias-path hero film
+- build the documentation site from the demo vault
+
 ## 2.3.0
 
 This release has 2 new features and 6 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

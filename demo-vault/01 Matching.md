@@ -3,7 +3,7 @@
 The fixture in this vault is one note in one folder:
 
 - `Alpha/Bravo/Charlie.md`
-  - aliased **Echo**, and carrying a `title` property of **India**.
+  - aliased **Echo**, and carrying **India** as the `title` in its properties (the YAML frontmatter at the top of the note).
 - `Alpha/Bravo/Bravo.md`
   - the folder note for `Alpha/Bravo`, aliased **Delta**.
 

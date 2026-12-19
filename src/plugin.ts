@@ -66,6 +66,7 @@ export class Plugin extends PluginBase {
     );
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-alias-quick-switcher',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,

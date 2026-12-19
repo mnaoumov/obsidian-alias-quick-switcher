@@ -13,7 +13,7 @@ Quick switcher that resolves aliases in every path segment, folder notes include
 - Mix names and aliases in one path: `Alpha/Delta/Echo` finds `Alpha/Bravo/Charlie.md`, which Obsidian's own switcher cannot.
 - Folder aliases: a folder answers to the alias on its folder note, read from your existing [`folder-notes`](https://github.com/LostPaul/obsidian-folder-notes) setup.
 - Every row says why it matched: the path as you typed it, the real path under it, and a marker for each alias, title or link text used.
-- Find a note by a property, in core Search's syntax: `[isoCode:uk]`, in the switcher and in a `[[` link.
+- Find a note by its properties (the YAML frontmatter at the top of the note), in core Search's syntax: `[isoCode:uk]`, in the switcher and in a `[[` link.
 - Real names still rank first, so the matches you get today keep their order, and Obsidian's own switcher is left alone unless you turn on `Replace the built-in Quick switcher`, which makes `Mod+O` open this one.
 
 ## Quick start

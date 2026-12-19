@@ -1,6 +1,6 @@
 # Properties
 
-A code such as a language's ISO code is a property of a note, not a name for it. Turning it into an alias just to find the note clutters every place that shows aliases. This switcher can find a note by a property instead, using core Search's own property syntax.
+A code such as a language's ISO code is one of a note's properties (the YAML frontmatter at the top of the note), not a name for it. Turning it into an alias just to find the note clutters every place that shows aliases. This switcher can find a note by a property instead, using core Search's own property syntax.
 
 ## The fixture
 

@@ -194,7 +194,7 @@ async function createFixture(): Promise<string> {
 }
 
 function createStamp(): string {
-  return `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+  return `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
 }
 
 async function pickEditorSuggestion(expectedRow: string): Promise<void> {

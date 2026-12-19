@@ -36,7 +36,7 @@ const STAMP_RANGE = 1000;
 
 describe('Matching an alias in every path segment', () => {
   it('finds the note for every mixture of real names and aliases, including the ones the built-in cannot', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const alpha = `Alpha-${stamp}`;
     const bravo = `Bravo-${stamp}`;
     const charlie = `Charlie-${stamp}`;

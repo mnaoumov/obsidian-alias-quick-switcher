@@ -33,7 +33,7 @@ const STAMP_RANGE = 1000;
 
 describe('The excluded paths setting', () => {
   it('stops offering a note as soon as its folder is excluded', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const archive = `Archive-${stamp}`;
     const noteName = `Old-${stamp}`;
 

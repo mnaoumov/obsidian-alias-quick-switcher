@@ -39,7 +39,7 @@ interface RowRendering {
 
 describe('The matched rendering', () => {
   it('shows the labels that satisfied the query, with the real path beneath them', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const alpha = `Alpha-${stamp}`;
     const bravo = `Bravo-${stamp}`;
     const charlie = `Charlie-${stamp}`;

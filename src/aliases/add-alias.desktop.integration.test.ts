@@ -28,7 +28,7 @@ const WAIT_TIMEOUT_IN_MILLISECONDS = 60_000;
 
 describe('The `Add alias...` command', () => {
   it('seeds the prompt with the selection, and adds the confirmed alias to the note', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * 1000).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
     const targetPath = `Lima-${stamp}.md`;
     const alias = `Mike ${stamp}`;
 

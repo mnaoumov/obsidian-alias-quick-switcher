@@ -40,7 +40,7 @@ interface BareFolderResult {
 
 describe('Folders as results', () => {
   it('offers a folder by its folder note alias and opens that note, while never offering a folder without one', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const noted = `Noted-${stamp}`;
     const bare = `Bare-${stamp}`;
     const delta = `Delta-${stamp}`;

@@ -60,7 +60,7 @@ describe('The source flairs', () => {
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 
   it('marks an alias hit and a property hit differently on the same row', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const alpha = `Alpha-${stamp}`;
     const bravo = `Bravo-${stamp}`;
     const charlie = `Charlie-${stamp}`;

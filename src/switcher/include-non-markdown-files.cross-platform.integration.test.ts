@@ -32,7 +32,7 @@ const STAMP_RANGE = 1000;
 
 describe('The include non-markdown files setting', () => {
   it('leaves a canvas out by default and offers it once turned on', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const canvasName = `Diagram-${stamp}`;
 
     await pollInObsidian({

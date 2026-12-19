@@ -23,6 +23,8 @@ import {
   tokenizeQuery
 } from './segment-matcher.ts';
 
+const COMBINING_ACUTE_ACCENT = '\u{301}';
+
 /**
  * The fixture the whole plugin was designed against, measured in a real Obsidian before any code existed:
  * `Alpha/Bravo/Charlie.md`, where the folder `Bravo` carries the alias `Delta` on its folder note and the
@@ -135,8 +137,8 @@ describe('matchPath', () => {
     it('should merge fuzzy runs that land inside one grapheme', () => {
       const match = matchPath({
         mode: SegmentMatchMode.Fuzzy,
-        positions: [buildPosition('📅 Ce\u{301}x')],
-        tokens: tokenizeQuery('c\u{301}')
+        positions: [buildPosition(`📅 Ce${COMBINING_ACUTE_ACCENT}x`)],
+        tokens: tokenizeQuery(`c${COMBINING_ACUTE_ACCENT}`)
       });
       expect(match?.positions[0]?.ranges).toStrictEqual([{ length: 3, startIndex: 3 }]);
     });

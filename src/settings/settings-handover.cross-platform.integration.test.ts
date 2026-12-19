@@ -232,7 +232,7 @@ async function waitForOffer(): Promise<void> {
 
 describe('The retired extra label property', () => {
   it('is handed over to Advanced Metadata Cache and retired when the user presses OK', async () => {
-    const propertyName = `subtitle${Date.now().toString()}${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const propertyName = `subtitle${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
 
     const previousData = await stageLegacySettings(propertyName);
     try {
@@ -265,7 +265,7 @@ describe('The retired extra label property', () => {
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 
   it('stays parked, and the provider untouched, when the user cancels', async () => {
-    const propertyName = `subtitle${Date.now().toString()}${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const propertyName = `subtitle${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
 
     const previousData = await stageLegacySettings(propertyName);
     try {

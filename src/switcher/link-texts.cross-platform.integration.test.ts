@@ -44,7 +44,7 @@ interface SwitcherSettingsPatch {
 
 describe('Link texts', () => {
   it('finds a note and an attachment by the texts links to them are written with, until turned off', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const folder = `LinkTexts-${stamp}`;
     const targetPath = `${folder}/Bravo.md`;
     const attachmentPath = `${folder}/Sketch.canvas`;

@@ -9,11 +9,15 @@ import {
   stripEmoji
 } from './emoji.ts';
 
+const COMBINING_ACUTE_ACCENT = '\u{301}';
+const ENCLOSING_KEY_SUFFIX = '\u{FE0F}\u{20E3}';
+const ZERO_WIDTH_JOINER = '\u{200D}';
+
 describe('hasEmoji', () => {
   it.each([
     ['📅 Calendar', true],
     ['🇺🇦', true],
-    ['1\u{FE0F}\u{20E3}', true],
+    [`1${ENCLOSING_KEY_SUFFIX}`, true],
     ['Calendar', false],
     ['Київ', false]
   ])('should answer %s with %s', (text, expected) => {
@@ -26,10 +30,10 @@ describe('stripEmoji', () => {
     ['📅 Calendar', 'Calendar'],
     ['Plan 💪🏻', 'Plan'],
     ['Alpha 🌲 Bravo', 'Alpha Bravo'],
-    ['👨\u{200D}👩\u{200D}👧 Family', 'Family'],
+    [`👨${ZERO_WIDTH_JOINER}👩${ZERO_WIDTH_JOINER}👧 Family`, 'Family'],
     ['🇺🇦 Ukraine', 'Ukraine'],
-    ['1\u{FE0F}\u{20E3} First', 'First'],
-    ['\u{200D}Loose joiner 📅', 'Loose joiner']
+    [`1${ENCLOSING_KEY_SUFFIX} First`, 'First'],
+    [`${ZERO_WIDTH_JOINER}Loose joiner 📅`, 'Loose joiner']
   ])('should strip %s to %s', (label, expected) => {
     expect(stripEmoji(label)?.text).toBe(expected);
   });
@@ -48,7 +52,7 @@ describe('stripEmoji', () => {
     expect(stripped?.starts).toStrictEqual([3, 4]);
     expect(stripped?.ends).toStrictEqual([4, 5]);
 
-    const combined = stripEmoji('📅 Ce\u{301}');
+    const combined = stripEmoji(`📅 Ce${COMBINING_ACUTE_ACCENT}`);
     expect(combined?.starts).toStrictEqual([3, 4, 4]);
     expect(combined?.ends).toStrictEqual([4, 6, 6]);
   });

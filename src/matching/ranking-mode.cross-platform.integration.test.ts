@@ -33,7 +33,7 @@ const STAMP_RANGE = 1000;
 
 describe('The ranking setting', () => {
   it('puts real names first under tiered ranking and the strongest match first under link picker ranking', async () => {
-    const stamp = `${Date.now().toString()}${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const query = `Kilo${stamp}`;
     // The real-name note only PREFIXES the query, while the aliased note matches it EXACTLY. So the two
     // orders genuinely disagree: one leads with the real name, the other with the stronger match.

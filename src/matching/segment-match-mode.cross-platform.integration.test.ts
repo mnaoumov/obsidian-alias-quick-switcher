@@ -33,7 +33,7 @@ const STAMP_RANGE = 1000;
 
 describe('The segment matching setting', () => {
   it('rejects a broken-up segment under substring matching and accepts it under fuzzy', async () => {
-    const stamp = `${Date.now().toString()}${Math.floor(Math.random() * STAMP_RANGE).toString()}`;
+    const stamp = `${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const noteName = `Bravo${stamp}`;
     // `Brv` is inside `Bravo` in order but not contiguously — exactly the case the two modes disagree
     // about. The stamp rides along so the query cannot match a note some other suite left behind.

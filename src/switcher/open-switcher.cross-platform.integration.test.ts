@@ -37,7 +37,7 @@ const WAIT_TIMEOUT_IN_MILLISECONDS = 60_000;
 
 describe('The `Open quick switcher` command', () => {
   it('opens the switcher, and opens the note that is picked in it', async () => {
-    const stamp = `${Date.now().toString()}-${Math.floor(Math.random() * 1000).toString()}`;
+    const stamp = `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
     const targetName = `Charlie-${stamp}`;
     const targetPath = `${targetName}.md`;
 

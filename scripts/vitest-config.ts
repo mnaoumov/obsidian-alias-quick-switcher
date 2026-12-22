@@ -50,6 +50,12 @@ const APPIUM_URL = 'http://localhost:4723';
 const GLOBAL_SETUP_FILE = './scripts/vitest-global-setup.ts';
 
 /**
+ * The capture projects' global setup: {@link GLOBAL_SETUP_FILE}, with the plugin's `data.json` seeded so the
+ * core-command replacement offer is already answered when the plugin loads.
+ */
+const CAPTURE_GLOBAL_SETUP_FILE = './scripts/capture-global-setup.ts';
+
+/**
  * Registers the renderer-side resolver that merges `@mnaoumov/obsidian-lib` into an `evalInObsidian` closure's
  * `lib`, read from the harness plugin the global setups seed.
  */
@@ -105,6 +111,7 @@ export const config = defineObsidianPluginVitestConfig({
               type: 'obsidian-android-appium'
             }
           },
+          globalSetup: [CAPTURE_GLOBAL_SETUP_FILE],
           include: [ANDROID_CAPTURE_TEST_FILES],
           name: 'capture-screenshots:android',
           testTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS
@@ -113,6 +120,7 @@ export const config = defineObsidianPluginVitestConfig({
       {
         test: {
           ...context.desktop,
+          globalSetup: [CAPTURE_GLOBAL_SETUP_FILE],
           include: [DESKTOP_CAPTURE_TEST_FILES],
           name: 'capture-screenshots:desktop',
           testTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS
@@ -121,6 +129,7 @@ export const config = defineObsidianPluginVitestConfig({
       {
         test: {
           ...context.desktop,
+          globalSetup: [CAPTURE_GLOBAL_SETUP_FILE],
           hookTimeout: CAPTURE_TIMEOUT_IN_MILLISECONDS,
           include: [FILMS_CAPTURE_DESKTOP_TEST_FILES],
           name: 'capture-films:desktop',

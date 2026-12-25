@@ -5,6 +5,8 @@ import type { PluginManifest } from 'obsidian';
 
 import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
+import { OpenDiscussionCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-discussion-command-handler';
+import { OpenFeatureRequestCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-feature-request-command-handler';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { SettingsMigrationComponent } from '@mnaoumov/obsidian-lib/components/settings-migration-component';
 import { publishPluginApi } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
@@ -259,7 +261,9 @@ describe('Plugin', () => {
     expect(commandHandlers).toEqual(expect.arrayContaining([
       expect.any(AddAliasCommandHandler),
       expect.any(OpenBugReportCommandHandler),
-      expect.any(OpenDemoVaultCommandHandler)
+      expect.any(OpenDiscussionCommandHandler),
+      expect.any(OpenDemoVaultCommandHandler),
+      expect.any(OpenFeatureRequestCommandHandler)
     ]));
   });
 

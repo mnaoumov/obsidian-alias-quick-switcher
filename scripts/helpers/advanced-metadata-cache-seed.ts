@@ -27,14 +27,15 @@ import { downloadReleasedPlugin } from './download-released-plugin.ts';
 export const ADVANCED_METADATA_CACHE_PLUGIN_ID = 'advanced-metadata-cache';
 
 /**
- * The release seeded. `2.4.0` is the first release whose contract (`1.9.0`) publishes `getLinkTexts` and
- * `onLinkTextsChanged`, with its `Link texts` module on by default, so the link-text suites drive the real index. It
- * is built on the same `@mnaoumov/obsidian-lib` major as this plugin, which it has to be: the plugin-API registry
- * lives in that library's shared-state bag, and a provider on another major publishes where this plugin never
- * looks, so the dependency gate would never open. Its contract also carries `getTitlePropertyNames` and the
- * `migrateSettings` handover, so the retired setting's offer is driven against the real dialog too.
+ * The release seeded. The floor is `2.6.0`: from there a device creates the plugin's synchronized data folder only
+ * once it opts in, while `2.4.0` wrote a journal note under `Plugin data/` into every vault, which Obsidian's own
+ * switcher then listed under a random device id. The contract has to be `1.9.0` or later too (plugin `2.4.0`), for
+ * `getLinkTexts` and `onLinkTextsChanged`, with the `Link texts` module on by default, so the link-text suites drive
+ * the real index; it also carries `getTitlePropertyNames` and the `migrateSettings` handover, so the retired
+ * setting's offer is driven against the real dialog. The provider's `@mnaoumov/obsidian-lib` must keep the plugin-API
+ * registry where this plugin's copy looks for it, or the dependency gate never opens.
  */
-export const ADVANCED_METADATA_CACHE_VERSION = '2.4.0';
+export const ADVANCED_METADATA_CACHE_VERSION = '2.20.0';
 
 /**
  * The repository publishing that release.

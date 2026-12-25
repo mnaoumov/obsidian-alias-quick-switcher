@@ -1,6 +1,5 @@
 import type { PluginDependency } from '@mnaoumov/obsidian-lib/components/plugin-gate-component';
 
-import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { PluginCommandRegistrar } from '@mnaoumov/obsidian-lib/command-registrar';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
@@ -26,6 +25,10 @@ import { AliasQuickSwitcherComponent } from './switcher/alias-quick-switcher-com
 import { SwitcherReplacementComponent } from './switcher/switcher-replacement-component.ts';
 
 export class Plugin extends PluginBase {
+  protected override getGitHubRepo(): string {
+    return 'mnaoumov/obsidian-alias-quick-switcher';
+  }
+
   /**
    * Declares `Advanced Metadata Cache` as a dependency this plugin cannot run without.
    *
@@ -66,6 +69,7 @@ export class Plugin extends PluginBase {
     );
     this.addChild(
       new PluginSettingsTabComponent({
+        commandHandlerComponent: this.commandHandlerComponent,
         gitHubRepo: 'mnaoumov/obsidian-alias-quick-switcher',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
@@ -125,11 +129,6 @@ export class Plugin extends PluginBase {
       new AddAliasCommandHandler({
         app: this.app,
         resourceLockComponent: this.resourceLockComponent
-      }),
-      new OpenBugReportCommandHandler({
-        app: this.app,
-        gitHubRepo: 'mnaoumov/obsidian-alias-quick-switcher',
-        pluginId: this.manifest.id
       }),
       new OpenDemoVaultCommandHandler({
         app: this.app,

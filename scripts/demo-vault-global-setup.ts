@@ -1,6 +1,10 @@
 import type { PopulateFilesParams } from 'obsidian-integration-testing';
 
 import { CODE_SCRIPT_TOOLKIT_PLUGIN_ID } from '@mnaoumov/obsidian-dev-toolkit/demo-vault-buttons';
+import {
+  getIntegrationTestPluginPopulate,
+  OBSIDIAN_DEV_TOOLKIT_INTEGRATION_TEST_PLUGIN_ID
+} from '@mnaoumov/obsidian-dev-toolkit/test-runners/integration-test-plugin';
 import { getRootFolder } from '@mnaoumov/typescript-dev-toolkit/root';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -32,7 +36,7 @@ const CODE_SCRIPT_TOOLKIT_SETTINGS = {
 // community registry names — the headless equivalent of the GUI step above. A warm checkout does no
 // network I/O at all: an already-installed plugin is skipped.
 async function populate(): Promise<PopulateFilesParams> {
-  return await buildDemoVaultPopulateAsync({
+  const demoVaultFiles = await buildDemoVaultPopulateAsync({
     demoVaultPath: join(getRootFolder() ?? process.cwd(), 'demo-vault'),
     injectPlugins: [
       {
@@ -54,13 +58,20 @@ async function populate(): Promise<PopulateFilesParams> {
       }
     ]
   });
+
+  return {
+    ...demoVaultFiles,
+    // The project spreads the desktop one, whose setup file merges `@mnaoumov/obsidian-lib` into every
+    // `evalInObsidian` closure's `lib` and throws when this harness plugin is not in the vault.
+    ...getIntegrationTestPluginPopulate()
+  };
 }
 
 // Pre-populates the whole `demo-vault/` tree (plus the `CodeScript Toolkit` binary and its settings)
 // before Obsidian opens, so the startup scan indexes every note in one pass. Used by
 // `integration-tests:demo-vault`.
 const { setup, teardown } = createSetup({
-  enableCommunityPlugins: [ADVANCED_METADATA_CACHE_PLUGIN_ID, CODE_SCRIPT_TOOLKIT_PLUGIN_ID],
+  enableCommunityPlugins: [ADVANCED_METADATA_CACHE_PLUGIN_ID, CODE_SCRIPT_TOOLKIT_PLUGIN_ID, OBSIDIAN_DEV_TOOLKIT_INTEGRATION_TEST_PLUGIN_ID],
   populate
 });
 

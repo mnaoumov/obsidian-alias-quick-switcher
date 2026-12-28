@@ -8,7 +8,7 @@
  * calls PER KEYSTROKE. Every answer here is memoized on first use and invalidated by vault and metadata
  * events, so the work happens once per changed file rather than once per candidate per keystroke.
  *
- * Memoizing lazily rather than building eagerly also sidesteps the metadata cache not being populated when
+ * Memoizing on demand rather than building eagerly also sidesteps the metadata cache not being populated when
  * a plugin loads: a label computed before the cache knows about a file would simply be wrong, whereas a
  * label computed on first use is computed against whatever the cache knows by then, and the `changed` event
  * invalidates it if that answer later improves.
@@ -195,7 +195,7 @@ export class LabelIndex {
    *
    * The folder answers are dropped unconditionally rather than compared against the previous setup: the
    * setup's naming rule is a closure, so two setups cannot be compared for equality, and dropping is cheap
-   * — the answers are rebuilt lazily, once per folder the user's next query actually walks.
+   * — the answers are rebuilt on demand, once per folder the user's next query actually walks.
    *
    * @param folderNoteConfig - The newly-resolved setup.
    */

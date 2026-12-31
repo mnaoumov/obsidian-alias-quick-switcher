@@ -18,7 +18,7 @@ import type {
 } from './property-query-parser.ts';
 
 import {
-  checkIsSameProperty,
+  checkIsNamedByQuery,
   checkPropertyQuery
 } from './property-filter.ts';
 import {
@@ -70,7 +70,7 @@ export class DefaultFilters {
    */
   public createHiddenChecker(query: PropertyQuery): HiddenChecker {
     const queryKeys = collectKeys(query);
-    const activeFilters = this.filters.filter((filter) => collectKeys(filter.query).every((filterKey) => queryKeys.every((queryKey) => !checkIsSameProperty(filterKey, queryKey))));
+    const activeFilters = this.filters.filter((filter) => collectKeys(filter.query).every((filterKey) => queryKeys.every((queryKey) => !checkIsNamedByQuery(filterKey, queryKey))));
 
     return (file) => activeFilters.some((filter) => !this.checkFilter(filter, file));
   }

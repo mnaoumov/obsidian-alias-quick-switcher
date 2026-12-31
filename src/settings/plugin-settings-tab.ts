@@ -84,7 +84,9 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           f.createEl('br');
           f.appendText('A query that names the property itself, such as ');
           appendCodeBlock(f, '[draft:true]');
-          f.appendText(', turns that line off. The last row of the list says how many notes are hidden; pick it to show them.');
+          f.appendText(', turns that line off. As in a query, part of a name is enough for a filter; ');
+          appendCodeBlock(f, '-["draft":true]');
+          f.appendText(' reads that one property only. The last row of the list says how many notes are hidden; pick it to show them.');
         }),
         name: 'Default filters',
         render: (setting) => {

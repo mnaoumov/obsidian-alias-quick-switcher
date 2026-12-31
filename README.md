@@ -68,7 +68,7 @@ More: [Extra names](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/ex
 
 ### Properties
 
-Type a term in core Search's syntax, such as `[isoCode:uk]`, to list the notes whose property holds that value, with the values that property already holds offered as you type; after `[[`, the same term picks a note and inserts an ordinary link to it. Write `-[draft:true]` into the `Default filters` setting and the drafts leave every list, counted in a last row that shows them when picked, until a query names the property itself, as `[draft:true]` does. The filters work in this switcher only: to keep notes out of Obsidian's own search, graph and quick switcher, use the `Soft` mode of [`Advanced Exclude`](https://community.obsidian.md/plugins/advanced-exclude), which does not reach this one.
+Type a term in core Search's syntax, such as `[isoCode:uk]`, to list the notes whose property holds that value, with the values that property already holds offered as you type; after `[[`, the same term picks a note and inserts an ordinary link to it. Write `-[draft:true]` into the `Default filters` setting and the switcher stops listing the drafts, counting them in a last row that shows them when picked, until a query names the property itself, as `[draft:true]` does. The filters work in this plugin only, and in `[[` once you turn on `Default filters in links`: to keep notes out of Obsidian's own search, graph and quick switcher, use the `Soft` mode of [`Advanced Exclude`](https://community.obsidian.md/plugins/advanced-exclude), which does not reach this one.
 
 More: [Properties](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/properties/)
 

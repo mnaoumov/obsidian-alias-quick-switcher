@@ -4,7 +4,7 @@ import { SegmentMatchMode } from '../matching/segment-matcher.ts';
 export class PluginSettings {
   /**
    * Property terms every query is held to without typing them, one filter per entry, in the query syntax:
-   * `-[draft:true]` hides the notes with `draft: true`. A query that names a filter's property turns that filter
+   * `-[draft:true]` hides the notes with `draft: true` (and `draftOf: true`, which `-["draft":true]` does not). A query that names a filter's property turns that filter
    * off for itself.
    *
    * Empty by default: nothing is hidden until the user asks for it.

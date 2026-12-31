@@ -347,14 +347,24 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     const checkIsHidden = this.defaultFilters.createHiddenChecker(propertyQuery);
     const hiddenPaths = new Set<string>();
     const rows = this.collectRows(query, propertyQuery, candidates, (candidate) => {
-      if (this.shouldShowHidden || !checkIsHidden(candidate.openTarget)) {
+      if (!checkIsHidden(candidate.openTarget)) {
         return true;
       }
 
       // By the file a pick opens, so a folder note found both as a file and as its folder counts once.
       hiddenPaths.add(candidate.openTarget.path);
-      return false;
+      return this.shouldShowHidden;
     });
+
+    if (this.shouldShowHidden) {
+      // First, right under any completion: left in their own order, those below the limit would still not be seen.
+      const noteRows = rows.filter((row) => checkIsNoteRow(row));
+      return [
+        ...rows.filter((row) => !checkIsNoteRow(row)),
+        ...noteRows.filter((row) => hiddenPaths.has(row.candidate.openTarget.path)),
+        ...noteRows.filter((row) => !hiddenPaths.has(row.candidate.openTarget.path))
+      ];
+    }
 
     // Kept inside the limit the base class cuts the list at, or a long list would lose the row.
     return hiddenPaths.size === 0 ? rows : [...rows.slice(0, SUGGESTION_LIMIT - 1), { hiddenCount: hiddenPaths.size }];

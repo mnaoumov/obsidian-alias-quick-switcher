@@ -82,20 +82,21 @@ interface CheckTermParams {
 }
 
 /**
- * Whether two terms name the same property: by the WHOLE name, case-insensitively, quoted or not. Stricter than
- * matching a term against a note, where part of a name is enough, because half a name typed on the way to another
- * property names nothing yet. A `/regex/` names every property it finds.
+ * Whether a query's term names a property that a default filter reads. The filter's key is tested against the
+ * query's by the rule it is tested against a note by, so every property it can hide a note for turns it off:
+ * `draft` reads `draftReviewed` too, and `"draft"` does not. Never the other way round, because half a name typed
+ * on the way to another property names nothing yet. A `/regex/` in the query names every property it finds.
  *
- * @param left - One term's key.
- * @param right - The other's.
- * @returns Whether they name the same property.
+ * @param filterKey - The filter term's key.
+ * @param queryKey - The query term's key.
+ * @returns Whether the query names a property of the filter.
  */
-export function checkIsSameProperty(left: TextPattern, right: TextPattern): boolean {
-  if (left.kind === TextPatternKind.Regex) {
-    return right.kind === TextPatternKind.Regex ? left.regex.source === right.regex.source : checkPattern(left, right.text, true);
+export function checkIsNamedByQuery(filterKey: TextPattern, queryKey: TextPattern): boolean {
+  if (queryKey.kind === TextPatternKind.Regex) {
+    return filterKey.kind === TextPatternKind.Regex ? filterKey.regex.source === queryKey.regex.source : checkPattern(queryKey, filterKey.text, true);
   }
 
-  return right.kind === TextPatternKind.Regex ? checkPattern(right, left.text, true) : left.text.toLowerCase() === right.text.toLowerCase();
+  return checkPattern(filterKey, queryKey.text, true);
 }
 
 /**

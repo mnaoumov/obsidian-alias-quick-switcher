@@ -27,7 +27,7 @@ caption: Search harbour
 require('/demoSetup.ts').openSwitcherWithQuery(app, 'harbour');
 ```
 
-`Stories/Harbour` comes back, and under it a last row: **1 hidden by default filters**. Pick that row, or press `Ctrl + D` (`⌘ D` on macOS), and the draft is listed too, until you close the switcher. So a list that a filter emptied still says why, and Enter shows what is there.
+`Stories/Harbour` comes back, and under it a last row: **1 hidden by default filters**. Pick that row, or press `Ctrl + D` (`⌘ D` on macOS), and the draft is listed too, above the others, until you close the switcher. So a list that a filter emptied still says why, and Enter shows what is there.
 
 ## Ask for the drafts
 
@@ -48,12 +48,13 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[draft:true]');
 | `[draft:false] harbour` | the notes that say `draft: false`, not the ones with no `draft` property |
 | `[year:2016]` | the stories of 2016 that are not drafts: `year` is another property |
 
-The property has to be named in full: `[dra:true]` leaves the filter on.
+Half a name is not enough: `[dra:true]` leaves the filter on.
 
 ## Write a filter
 
 - One filter per line, in the syntax of [05 Properties](<./05 Properties.md>). A note has to satisfy every line.
 - Mind the `-`. `-[draft:true]` hides the drafts, while `[draft:true]` would hide everything else.
+- As in any query, part of a property's name is enough for a filter: `-[draft:true]` also hides a note with `draftOf: true`, and a query for `[draftOf:true]` turns it off. Put the name in quotes, `-["draft":true]`, to read that one property only.
 - A query turns off a whole line, so put terms you want to turn off separately on lines of their own.
 - Only property terms work here. To leave out a folder for good, use **Excluded paths**.
 

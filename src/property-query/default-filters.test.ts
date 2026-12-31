@@ -49,6 +49,7 @@ describe('DefaultFilters', () => {
 
   it.each([
     '[draft:true]',
+    '[draftOf:x]',
     '[draft]',
     '[DRAFT:false]',
     '["draft":true]',
@@ -64,7 +65,6 @@ describe('DefaultFilters', () => {
     '-draft',
     '[',
     '[dra',
-    '[draftOf:x]',
     '[/^status/:x]'
   ])('should keep the filter for %s, which does not', (query) => {
     expect(hiddenFor(['-[draft:true]'], query)).toStrictEqual(['Draft.md']);
@@ -72,6 +72,11 @@ describe('DefaultFilters', () => {
 
   it('should keep the filters whose property the query does not name', () => {
     expect(hiddenFor(['-[draft:true]', '-[status:archived]'], '[draft:true]')).toStrictEqual(['Archived.md']);
+  });
+
+  it('should turn a filter with a quoted name off for that property alone', () => {
+    expect(hiddenFor(['-["draft":true]'], '[draftOf:x]')).toStrictEqual(['Draft.md']);
+    expect(hiddenFor(['-["draft":true]'], '[draft]')).toStrictEqual([]);
   });
 
   it('should turn off a filter that names its property by a regular expression', () => {

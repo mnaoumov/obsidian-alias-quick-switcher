@@ -610,9 +610,14 @@ describe('the default filters', () => {
     const files = Object.fromEntries(Array.from({ length: 60 }, (_value, index) => [`Tale ${String(index)}.md`, 'body']));
     app = AppMock.createConfigured__({ files: { ...files, 'Tale draft.md': '---\ndraft: true\n---\n' } }).asOriginalType__();
     castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker = { lastOpenFiles: [] };
-    const rows = rowsFor('tale');
+    const modal = createModal();
+    const rows = describeRows(modal.getSuggestions('tale'));
     expect(rows).toHaveLength(50);
     expect(rows.at(-1)).toBe(1);
+
+    // Revealed ABOVE the notes it ranks under, or the same limit would cut it off.
+    modal.selectSuggestion({ hiddenCount: 1 }, new MouseEvent('click'));
+    expect(describeRows(modal.getSuggestions('tale'))[0]).toBe('Tale draft.md');
   });
 
   it('should list the hidden notes once the row is picked, and hide them again at the next opening', () => {
@@ -625,7 +630,8 @@ describe('the default filters', () => {
 
     expect(inputListener).toHaveBeenCalledOnce();
     expect(closeSpy).not.toHaveBeenCalled();
-    expect(describeRows(modal.getSuggestions('harbour')).sort()).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Harbour.md', 'Stories/Night/Night.md']);
+    expect(describeRows(modal.getSuggestions('harbour'))).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Night/Night.md', 'Stories/Harbour.md']);
+    expect(describeRows(modal.getSuggestions('[year:201')).slice(-2)).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Harbour.md']);
 
     modal.onOpen();
     expect(describeRows(modal.getSuggestions('harbour'))).toStrictEqual(['Stories/Harbour.md', 2]);

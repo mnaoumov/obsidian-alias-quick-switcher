@@ -194,6 +194,10 @@ describe('the default filters', () => {
     expect(suggest.getSuggestions(context)).toHaveLength(1);
     expect(suggest.getSuggestions(context)[0]).toHaveProperty('file');
 
+    // Above `English`, which it would otherwise sort under.
+    const allContext = castTo<EditorSuggestContext>({ editor, file, query: '-[location] Language' });
+    expect(suggest.getSuggestions(allContext).map((row) => 'file' in row ? row.file.basename : row)).toStrictEqual(['Ukrainian Sign', 'English', 'Ukrainian']);
+
     suggest.context = null;
     suggest.onTrigger({ ch: 5, line: 0 }, castTo<Editor>(new LineEditor('[[[is')));
     expect(suggest.getSuggestions(context)).toStrictEqual([{ hiddenCount: 1 }]);

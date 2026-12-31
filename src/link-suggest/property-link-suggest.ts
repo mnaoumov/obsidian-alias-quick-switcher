@@ -153,7 +153,8 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
     }
 
     const checkIsHidden = this.defaultFilters.createHiddenChecker(propertyQuery);
-    let hiddenCount = 0;
+    const hiddenRows: PropertyLinkRow[] = [];
+    const listedRows: PropertyLinkRow[] = [];
     const pathWords = propertyQuery.pathQuery.toLowerCase().split(/\s+/).filter(Boolean);
 
     for (const file of markdownFiles) {
@@ -164,18 +165,19 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
         && propertyQuery.excludedWords.every((word) => !lowerPath.includes(word))
         && checkPropertyQuery({ context: this.propertyFilterContext, file, query: propertyQuery })
       ) {
-        if (this.shouldShowHidden || !checkIsHidden(file)) {
-          rows.push({ file });
-        } else {
-          hiddenCount++;
-        }
+        (checkIsHidden(file) ? hiddenRows : listedRows).push({ file });
       }
     }
 
     rows.sort(compareRows);
+    hiddenRows.sort(compareRows);
+    listedRows.sort(compareRows);
 
-    // Kept inside the limit the base class cuts the list at, or a long list would lose the row.
-    return hiddenCount === 0 ? rows : [...rows.slice(0, NOTE_LIMIT - 1), { hiddenCount }];
+    // Shown first once asked for: in their own order, those below the limit would still not be seen. The count is
+    // kept inside the limit too, or a long list would lose it.
+    return this.shouldShowHidden || hiddenRows.length === 0
+      ? [...rows, ...hiddenRows, ...listedRows]
+      : [...[...rows, ...listedRows].slice(0, NOTE_LIMIT - 1), { hiddenCount: hiddenRows.length }];
   }
 
   public onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo | null {

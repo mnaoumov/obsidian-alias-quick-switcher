@@ -79,7 +79,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[endDate < today]');
 
 - The comparisons are `<`, `<=`, `>` and `>=`, to `today` or to a day written as `2026-01-31`.
 - Whole days are compared, in your time zone. The time in a value such as `2026-01-31T10:00` does not count.
-- A list matches when any of its dates does, a link to a daily note counts as the date the note is named by, and a value that is no date never matches.
+- A list matches when any of its dates does, a link to a daily note counts as the date the note is named by, even before that note exists, and a value that is no date never matches.
 - `[endDate:<today]`, with a `:`, still looks for the text `<today`, as in core Search. For a property whose name reads like a comparison, quote the name: `["endDate < today"]`.
 
 ## On every query

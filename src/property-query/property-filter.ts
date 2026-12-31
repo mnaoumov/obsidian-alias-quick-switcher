@@ -14,7 +14,7 @@
  *   aliases and title properties — so `[location:Київ]` finds `location: "[[Kyiv City]]"` when `Kyiv City`
  *   carries the alias `Київ`. Core Search matches the raw link text only, which is kept too.
  * - The other addition: `[endDate < today]` compares dates, where core Search looks for a property of that name. A
- *   link to a daily note counts as the date it is named by, by the first addition.
+ *   link to a daily note counts as the date it is named by, whether or not the note exists yet.
  */
 
 import type {
@@ -248,7 +248,7 @@ function checkTerm(params: CheckTermParams): boolean {
     // two-word value asks one scalar to hold both. A link's target names are elements of their own.
     const texts = [...flattenValue(rawValue), ...params.context.getLinkTargetNames(params.file, key)];
 
-    if (texts.some((text) => value.kind === ValueConditionKind.DateComparison ? checkDateComparison(text, value.comparison) : checkExpression(value.expression, text))) {
+    if (texts.some((text) => value.kind === ValueConditionKind.DateComparison ? checkDateComparison(readLinkName(text), value.comparison) : checkExpression(value.expression, text))) {
       return true;
     }
   }
@@ -272,4 +272,15 @@ function flattenValue(rawValue: unknown): string[] {
   }
 
   return typeof rawValue === 'string' || typeof rawValue === 'number' || typeof rawValue === 'boolean' ? [String(rawValue)] : [];
+}
+
+/**
+ * Reads the name out of a wikilink, so a link to a daily note nobody has created yet still names its day. A note that
+ * exists is named by {@link PropertyFilterContext.getLinkTargetNames} already.
+ *
+ * @param text - A value's text.
+ * @returns The last segment of the link's path, or the text itself when it is no link.
+ */
+function readLinkName(text: string): string {
+  return text.replace(/^\s*\[\[(?:[^\]|#]*\/)?(?<Name>[^\]|#/]+)(?:[#|][^\]]*)?\]\]\s*$/, '$<Name>');
 }

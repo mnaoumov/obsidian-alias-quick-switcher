@@ -45,7 +45,9 @@ describe('parsePropertyQuery', () => {
   it.each([
     ['["endDate < today"]', phrase('endDate < today')],
     ['[endDate < today:]', word('endDate < today')],
-    ['[endDate < tomorrow]', word('endDate < tomorrow')]
+    ['[endDate < tomorrow]', word('endDate < tomorrow')],
+    ['["endDate" < 2026-0', word('"endDate" < 2026-0')],
+    ['["endDate"]', phrase('endDate')]
   ])('should read %s as the name of a property', (query, key) => {
     expect(onlyTerm(query)).toStrictEqual({ isNegated: false, key, value: { kind: ValueConditionKind.Exists } });
   });

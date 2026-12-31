@@ -144,6 +144,9 @@ describe('validateDefaultFilters', () => {
     '-[endDate < tomorrow]',
     '-[endDate < 2026-02-31]',
     '-[endDate = today]',
+    '-["end date" < tomorrow]',
+    '-["endDate"= today]',
+    '-[/Date$/ < tomorrow]',
     '-[endDate:<today]',
     '-[endDate: >= 2026-01-31]',
     '-[endDate:< today'

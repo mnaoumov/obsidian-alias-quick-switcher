@@ -381,7 +381,13 @@ function parseKey(source: string): TextPattern {
   const trimmed = source.trim();
 
   if (trimmed.startsWith('"')) {
-    return { kind: TextPatternKind.Phrase, text: readQuoted(trimmed, 0).text };
+    const quoted = readQuoted(trimmed, 0);
+
+    // A comparison that could not be read, such as `"endDate" < tomorrow`, is a name nothing has, as it is without the
+    // quotes. Dropping what follows the quote would find every note with an `endDate`.
+    return /^\s*[<>=]/.test(trimmed.slice(quoted.endIndex))
+      ? { kind: TextPatternKind.Word, text: trimmed }
+      : { kind: TextPatternKind.Phrase, text: quoted.text };
   }
 
   const lastSlashIndex = trimmed.lastIndexOf('/');

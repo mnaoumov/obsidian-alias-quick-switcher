@@ -4,9 +4,10 @@
  * The one term core Search does not have: a property compared with a day, as in `[endDate < today]` or
  * `[endDate >= 2026-01-31]`.
  *
- * The words and what they mean are those of `Advanced Exclude`'s `Exclude notes by property` setting, so a rule
- * written there means the same between brackets here: calendar days in the local time zone, a list passes when any
- * of its items does, and a value that is no date never passes. Keep the two alike.
+ * The words and how they compare are those of `Advanced Exclude`'s `Exclude notes by property` setting: calendar days
+ * in the local time zone, a list passes when any of its items does, and a value that is no date never passes. Keep the
+ * two alike. Which property is meant follows this plugin's own rules instead: an unquoted name may be a part of one,
+ * and a link counts by its name.
  */
 
 import {

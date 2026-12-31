@@ -62,6 +62,11 @@ const CAPTURE_GLOBAL_SETUP_FILE = './scripts/capture-global-setup.ts';
 const INTEGRATION_TEST_SETUP_FILE = '@mnaoumov/obsidian-dev-toolkit/integration-test-setup';
 
 /**
+ * Closes a switcher that a failed test left open, so one failure does not fail the suites after it.
+ */
+const CLOSE_SWITCHER_SETUP_FILE = './scripts/vitest-setup-close-switcher.ts';
+
+/**
  * The screenshots AVD is cold-booted and rarely used, so Obsidian's first layout on it is far slower than
  * on the well-warmed shared one; the 90s default expires while it is still starting up.
  */
@@ -99,7 +104,7 @@ export const config = defineObsidianPluginVitestConfig({
       project.setupFiles = [...toArray(project.setupFiles), INTEGRATION_TEST_SETUP_FILE];
     }
 
-    return [
+    const customProjects: TestProjectConfiguration[] = [
       {
         test: {
           ...context.android,
@@ -146,6 +151,14 @@ export const config = defineObsidianPluginVitestConfig({
         }
       }
     ];
+
+    // Added AFTER the projects above spread these two: a capture leaves its switcher on screen on purpose, and
+    // the next frame puts it away itself.
+    for (const project of [context.android, context.desktop]) {
+      project.setupFiles = [...toArray(project.setupFiles), CLOSE_SWITCHER_SETUP_FILE];
+    }
+
+    return customProjects;
   }
 });
 

@@ -17,6 +17,7 @@
 import type { FolderNoteConfig } from '@mnaoumov/obsidian-lib/folder-note';
 import type {
   App,
+  FrontMatterCache,
   TFile,
   TFolder
 } from 'obsidian';
@@ -270,7 +271,7 @@ export class LabelIndex {
    * again.
    *
    * The patterns that names are built by are the provider's settings, and it neither publishes them nor says when they
-   * change, so the titles themselves are compared: one memoized read per file and switcher session, instead of building
+   * change, so the titles themselves are compared: one read per file and switcher session, instead of building
    * every label again.
    *
    * @param titlesReader - The reader, or `null` to read no titles.
@@ -303,12 +304,9 @@ export class LabelIndex {
     for (const titlePropertyName of this.titlePropertyNames) {
       // Built once per property rather than once per value: every label read in one pass names the same property.
       const source = { kind: LabelSourceKind.Property, propertyName: titlePropertyName } as const;
-      const rawTitle: unknown = frontmatter?.[titlePropertyName];
 
-      for (const title of Array.isArray(rawTitle) ? rawTitle : [rawTitle]) {
-        if (typeof title === 'string' && title) {
-          labels.push({ source, text: title });
-        }
+      for (const title of readPropertyTitles(frontmatter, titlePropertyName)) {
+        labels.push({ source, text: title });
       }
     }
 
@@ -357,4 +355,32 @@ function deduplicateLabels(labels: readonly Label[]): readonly Label[] {
   }
 
   return result;
+}
+
+/**
+ * Reads the titles one property holds, the way `Advanced Metadata Cache` reads them: trimmed, a number as its text,
+ * and `obj.key` stepping into `obj: {key: alpha}` unless the note has a key of that very name.
+ *
+ * The same reading is what lets {@link deduplicateLabels} recognize that plugin's answer as this property's value. A
+ * title read differently would stand beside it as one no property gave, and the row would name the wrong source.
+ *
+ * @param frontmatter - The note's frontmatter, or nothing when it has none.
+ * @param propertyPath - The property's name, or its dotted path.
+ * @returns The titles, without empty ones.
+ */
+function readPropertyTitles(frontmatter: FrontMatterCache | undefined, propertyPath: string): string[] {
+  let value: unknown = frontmatter;
+
+  for (const segment of frontmatter && Object.hasOwn(frontmatter, propertyPath) ? [propertyPath] : propertyPath.split('.')) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || !Object.hasOwn(value, segment)) {
+      return [];
+    }
+
+    value = (value as Record<string, unknown>)[segment];
+  }
+
+  return (Array.isArray(value) ? value : [value])
+    .filter((title: unknown): title is number | string => typeof title === 'string' || Number.isFinite(title))
+    .map((title) => String(title).trim())
+    .filter((title) => title !== '');
 }

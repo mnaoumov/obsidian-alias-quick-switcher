@@ -95,6 +95,24 @@ describe('setTitlesReader', () => {
     expect(labelsOfFolder('Alpha/Bravo').map((label) => label.text)).toStrictEqual(['Bravo', 'Delta']);
   });
 
+  it.each([
+    ['title', { title: 'Romeo Quebec\n' }, 'Romeo Quebec'],
+    ['title', { title: 2026 }, '2026'],
+    ['names.full', { names: { full: 'Romeo Quebec' } }, 'Romeo Quebec'],
+    ['names.full', { 'names': { full: 'Kilo' }, 'names.full': 'Romeo Quebec' }, 'Romeo Quebec']
+  ])('should keep the key of %s for a title the provider reads out of %o', (propertyName, frontmatter, title) => {
+    appMock.metadataCache.cache__.set('Alpha/Bravo/Golf.md', { frontmatter });
+    labelIndex.setTitlePropertyNames([propertyName]);
+    labelIndex.setTitlesReader(() => [title]);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf'), propertyLabel(propertyName, title)]);
+  });
+
+  it('should read no title out of a path that steps into a list or a scalar', () => {
+    appMock.metadataCache.cache__.set('Alpha/Bravo/Golf.md', { frontmatter: { names: ['Kilo'], title: 'Lima' } });
+    labelIndex.setTitlePropertyNames(['names.full', 'title.full', 'missing.full']);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf')]);
+  });
+
   it('should read a file once per reader set, keeping its answer while its titles are the same', () => {
     let titles = ['Romeo Quebec'];
     let readCount = 0;
@@ -193,7 +211,8 @@ describe('the title properties', () => {
     expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([
       realNameLabel('Golf'),
       propertyLabel('nicknames', 'Kilo'),
-      propertyLabel('nicknames', 'Lima')
+      propertyLabel('nicknames', 'Lima'),
+      propertyLabel('nicknames', '7')
     ]);
   });
 

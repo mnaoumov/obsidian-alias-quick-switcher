@@ -128,9 +128,9 @@ export class LabelIndexComponent extends ComponentEx {
    * so that is only ever the moment the provider is unloading, and aliases alone are the honest answer there.
    */
   public refresh(): void {
-    const titlesApi = this.advancedMetadataCacheApiRef?.value ?? null;
-    this.labelIndex.setTitlePropertyNames(titlesApi?.getTitlePropertyNames() ?? []);
-    this.labelIndex.setTitlesReader(titlesApi ? (file): string[] => titlesApi.getTitles(file) : null);
+    this.labelIndex.setTitlePropertyNames(this.advancedMetadataCacheApiRef?.value?.getTitlePropertyNames() ?? []);
+    // Asks the ref at each read: an API kept from here would throw once the provider unloads with a switcher open.
+    this.labelIndex.setTitlesReader((file) => this.advancedMetadataCacheApiRef?.value?.getTitles(file) ?? []);
     this.labelIndex.setFolderNoteConfig(resolveFolderNoteConfig({ app: this.app }));
     this.applyLinkTextsReader();
   }

@@ -161,6 +161,16 @@ describe('LabelIndexComponent', () => {
       expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Quebec Romeo']);
     });
 
+    it('should answer without titles, not fail, for a file first read after the other plugin unloaded', () => {
+      publishAdvancedMetadataCacheApi();
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      component.refresh();
+
+      providerComponent.unload();
+
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo']);
+    });
+
     it('should fall back to aliases alone once the other plugin withdraws its API', () => {
       publishAdvancedMetadataCacheApi();
       titlePropertyNames = ['title'];

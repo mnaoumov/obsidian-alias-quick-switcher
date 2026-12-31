@@ -36,6 +36,8 @@ const BUTTON_TEXT_OK = 'OK';
 
 const DIALOG_TITLE = `Title properties proposed by ${PLUGIN_NAME}`;
 
+const NOTICE_SELECTOR = '.notice';
+
 const CENTRE_DIVISOR = 2;
 
 const TEST_TIMEOUT_IN_MILLISECONDS = 300_000;
@@ -73,14 +75,20 @@ interface TitlesSettingsLike {
  */
 async function answerDialog(buttonText: string): Promise<void> {
   await pollInObsidian({
-    input: { buttonText, centreDivisor: CENTRE_DIVISOR },
+    input: { buttonText, centreDivisor: CENTRE_DIVISOR, noticeSelector: NOTICE_SELECTOR },
     poll(): boolean {
       return document.querySelector('.modal-container') === null;
     },
-    async start({ buttonText: text, centreDivisor, lib: { clickElement } }): Promise<void> {
+    async start({ buttonText: text, centreDivisor, lib: { clickElement }, noticeSelector }): Promise<void> {
       const button = [...document.querySelectorAll('.modal-container button')].find((candidate) => candidate.textContent === text);
       if (!(button instanceof HTMLElement)) {
         throw new TypeError(`The dialog has no ${text} button.`);
+      }
+
+      // On a phone a notice is as wide as the screen and can sit over the dialog's buttons. Reloading this plugin
+      // raises one of its own, so they are removed in the same closure as the tap.
+      for (const noticeEl of document.querySelectorAll(noticeSelector)) {
+        noticeEl.remove();
       }
 
       // `clickElement` taps the CENTRE and hit-tests nothing itself, so the centre has to be the button.

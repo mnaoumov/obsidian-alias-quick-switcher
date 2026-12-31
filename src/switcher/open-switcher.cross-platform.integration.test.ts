@@ -27,6 +27,7 @@ import {
 const PLUGIN_ID = 'alias-quick-switcher';
 
 const MODAL_SELECTOR = '.alias-quick-switcher-modal';
+const NOTICE_SELECTOR = '.notice';
 const SUGGESTION_SELECTOR = '.suggestion-item';
 
 const CENTRE_DIVISOR = 2;
@@ -108,12 +109,18 @@ describe('The `Open quick switcher` command', () => {
     });
 
     await evalInObsidian({
-      async callback({ centreDivisor, lib: { clickElement }, suggestionSelector, targetName: name }): Promise<void> {
+      async callback({ centreDivisor, lib: { clickElement }, noticeSelector, suggestionSelector, targetName: name }): Promise<void> {
         // Addressed by TEXT rather than by position, so a row the vault happens to also match cannot be
         // picked by mistake.
         const row = [...document.querySelectorAll(suggestionSelector)].find((el) => el.textContent.includes(name));
         if (!(row instanceof HTMLElement)) {
           throw new TypeError('The note was not offered.');
+        }
+
+        // On a phone a notice is as wide as the screen and sits over the first rows. Any plugin of the vault can
+        // raise one, so they are removed in the same closure as the tap, which leaves no time for a new one.
+        for (const noticeEl of document.querySelectorAll(noticeSelector)) {
+          noticeEl.remove();
         }
 
         /*
@@ -139,7 +146,7 @@ describe('The `Open quick switcher` command', () => {
 
         await clickElement({ element: row });
       },
-      input: { centreDivisor: CENTRE_DIVISOR, suggestionSelector: SUGGESTION_SELECTOR, targetName }
+      input: { centreDivisor: CENTRE_DIVISOR, noticeSelector: NOTICE_SELECTOR, suggestionSelector: SUGGESTION_SELECTOR, targetName }
     });
 
     // `until` runs in Node, so it compares against the path this test already holds rather than passing it in.

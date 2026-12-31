@@ -36,6 +36,7 @@ interface BindOptionsExtension {
 const EXPECTED_BOUND_KEYS: (keyof PluginSettings)[] = [
   'defaultFilters',
   'excludedPathPatterns',
+  'listLastFilters',
   'rankingMode',
   'recentFilesBoostCount',
   'segmentMatchMode',

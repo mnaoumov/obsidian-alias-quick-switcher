@@ -20,6 +20,14 @@ export class PluginSettings {
   public excludedPathPatterns: string[] = [];
 
   /**
+   * Property terms like {@link PluginSettings.defaultFilters}, but a note that fails one is listed below all the others
+   * instead of being hidden: `-[endDate < today]` puts the notes whose `endDate` has passed last.
+   *
+   * Empty by default.
+   */
+  public listLastFilters: string[] = [];
+
+  /**
    * The extra label property a user configured before `Advanced Metadata Cache` took the setting over, waiting to
    * be proposed to it.
    *
@@ -50,7 +58,7 @@ export class PluginSettings {
   public segmentMatchMode: SegmentMatchMode = SegmentMatchMode.Substring;
 
   /**
-   * Whether {@link PluginSettings.defaultFilters} also hold for the notes a property term in a `[[` link offers.
+   * Whether {@link PluginSettings.defaultFilters} and {@link PluginSettings.listLastFilters} also hold for the notes a property term in a `[[` link offers.
    *
    * Off by default: a link may point at any note, finished or not.
    */

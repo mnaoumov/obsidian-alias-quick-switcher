@@ -9,8 +9,9 @@ import {
 } from 'vitest';
 
 /*
- * The `defaultFilters` setting, end to end against a real Obsidian: a note a filter hides is counted in the last row
- * and listed by a tap on it, and a query that names the filter's property finds the note with nothing hidden.
+ * The `defaultFilters` and `listLastFilters` settings, end to end against a real Obsidian: a note a filter hides is
+ * counted in the last row and listed by a tap on it, a note whose date has passed is listed last, and a query that names
+ * the filter's property finds the note as if there were no filter.
  *
  * Cross-platform: the manifest declares `isDesktopOnly: false`, and the row exists because a phone has no key to
  * press. Split across calls because one `evalInObsidian` is one `execute/sync`, which the transport caps at ~30s.
@@ -30,6 +31,11 @@ const TEST_TIMEOUT_IN_MILLISECONDS = 300_000;
 const WAIT_TIMEOUT_IN_MILLISECONDS = 60_000;
 
 const STAMP_RANGE = 1000;
+
+interface FilterSettings {
+  readonly defaultFilters: string[];
+  readonly listLastFilters: string[];
+}
 
 describe('The default filters setting', () => {
   it('counts the notes it hides, lists them on a tap, and stands aside for a query that names its property', async () => {
@@ -52,7 +58,7 @@ describe('The default filters setting', () => {
       until: (isCached: boolean): boolean => isCached
     });
 
-    await setDefaultFilters(['-[draft:true]']);
+    await saveFilters({ defaultFilters: ['-[draft:true]'], listLastFilters: [] });
 
     try {
       await openSwitcher();
@@ -73,7 +79,48 @@ describe('The default filters setting', () => {
       expect(namedRows).toStrictEqual([draftName]);
     } finally {
       // Left as it was found, because these suites share one Obsidian and one settings file.
-      await setDefaultFilters([]);
+      await saveFilters({ defaultFilters: [], listLastFilters: [] });
+    }
+  }, TEST_TIMEOUT_IN_MILLISECONDS);
+
+  it('lists the notes whose date has passed last, until a query names the property', async () => {
+    const stamp = `${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
+    const endedName = `Lease${stamp}`;
+    const runningName = `Lease${stamp} renewed`;
+
+    await pollInObsidian({
+      input: { paths: [`${endedName}.md`, `${runningName}.md`] },
+      poll({ app, paths }): boolean {
+        return paths.every((path) => {
+          const file = app.vault.getFileByPath(path);
+          return file !== null && Boolean(app.metadataCache.getFileCache(file)?.frontmatter);
+        });
+      },
+      async start({ app, paths: [endedPath = '', runningPath = ''] }): Promise<void> {
+        await app.vault.create(endedPath, '---\nendDate: 2019-12-31\n---\n');
+        await app.vault.create(runningPath, '---\nendDate: 2099-12-31\n---\n');
+      },
+      timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: 'the leases never reached the metadata cache',
+      until: (isCached: boolean): boolean => isCached
+    });
+
+    await saveFilters({ defaultFilters: [], listLastFilters: ['-[endDate < today]'] });
+
+    try {
+      await openSwitcher();
+      await typeQuery(endedName);
+      const filteredRows = await waitForRows(2);
+      await typeQuery(`[endDate] ${endedName}`);
+      // The same two rows in another order, so the wait is for the order rather than the count.
+      const namedRows = await waitForRows(2, endedName, 0);
+      await closeSwitcher();
+
+      expect(filteredRows).toStrictEqual([runningName, endedName]);
+      expect(namedRows).toStrictEqual([endedName, runningName]);
+    } finally {
+      // Left as it was found, because these suites share one Obsidian and one settings file.
+      await saveFilters({ defaultFilters: [], listLastFilters: [] });
     }
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 });
@@ -108,12 +155,14 @@ async function openSwitcher(): Promise<void> {
   });
 }
 
-async function setDefaultFilters(filters: string[]): Promise<void> {
+async function saveFilters(filters: FilterSettings): Promise<void> {
   await evalInObsidian({
     async callback({ app, filters: newFilters, pluginId }): Promise<void> {
       interface SwitcherSettingsLike {
         // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The settings editor assigns this property when saving or restoring settings.
         defaultFilters: string[];
+        // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The settings editor assigns this property when saving or restoring settings.
+        listLastFilters: string[];
       }
 
       interface SettingsEditor {
@@ -137,7 +186,8 @@ async function setDefaultFilters(filters: string[]): Promise<void> {
       }
 
       await (candidate as SettingsEditor).editAndSave((settings) => {
-        settings.defaultFilters = newFilters;
+        settings.defaultFilters = newFilters.defaultFilters;
+        settings.listLastFilters = newFilters.listLastFilters;
       });
     },
     input: { filters, pluginId: PLUGIN_ID }
@@ -191,9 +241,10 @@ async function typeQuery(query: string): Promise<void> {
  *
  * @param count - How many rows.
  * @param requiredTitle - A row that must be among them, for a list whose length does not change.
+ * @param requiredIndex - Where that row must stand, when its place is what changes.
  * @returns The rows' titles.
  */
-async function waitForRows(count: number, requiredTitle?: string): Promise<string[]> {
+async function waitForRows(count: number, requiredTitle?: string, requiredIndex?: number): Promise<string[]> {
   return await pollInObsidian({
     input: { rowSelector: ROW_SELECTOR },
     poll({ rowSelector }): string[] {
@@ -201,6 +252,6 @@ async function waitForRows(count: number, requiredTitle?: string): Promise<strin
     },
     timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS,
     timeoutMessage: `the list never came to ${String(count)} rows`,
-    until: (titles: string[]): boolean => titles.length === count && (requiredTitle === undefined || titles.includes(requiredTitle))
+    until: (titles: string[]): boolean => titles.length === count && (requiredTitle === undefined || (requiredIndex === undefined ? titles.includes(requiredTitle) : titles[requiredIndex] === requiredTitle))
   });
 }

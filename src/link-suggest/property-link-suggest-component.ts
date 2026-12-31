@@ -9,6 +9,7 @@ import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 
 import type { LabelIndexComponent } from '../label-index/label-index-component.ts';
 import type { PluginSettings } from '../settings/plugin-settings.ts';
+import type { DefaultFilterSettings } from './property-link-suggest.ts';
 
 import { PropertyLinkSuggest } from './property-link-suggest.ts';
 
@@ -42,9 +43,9 @@ export class PropertyLinkSuggestComponent extends ComponentEx {
 
     const suggest = new PropertyLinkSuggest({
       app: this.app,
-      getDefaultFilters: (): readonly string[] => {
+      getDefaultFilterSettings: (): DefaultFilterSettings => {
         const { settings } = this.pluginSettingsComponent;
-        return settings.shouldApplyDefaultFiltersToLinks ? settings.defaultFilters : [];
+        return settings.shouldApplyDefaultFiltersToLinks ? settings : { defaultFilters: [], listLastFilters: [] };
       },
       labelIndex: this.labelIndexComponent.labelIndex,
       // The same once-per-session re-read the switcher does on opening, so a link target's title properties

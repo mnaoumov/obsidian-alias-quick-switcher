@@ -77,6 +77,17 @@ describe('PropertyLinkSuggestComponent', () => {
     settings.shouldApplyDefaultFiltersToLinks = true;
     expect(readRows()).toStrictEqual([{ hiddenCount: 1 }]);
   });
+
+  it('should hold links to the filters that list last by the same toggle', async () => {
+    await app.vault.create('Plain.md', 'body');
+    settings.listLastFilters = ['-[isoCode:uk]'];
+    const note = { file: expect.objectContaining({ path: 'Note.md' }) as unknown };
+    const plain = { file: expect.objectContaining({ path: 'Plain.md' }) as unknown };
+    expect(readRows()).toStrictEqual([note, plain]);
+
+    settings.shouldApplyDefaultFiltersToLinks = true;
+    expect(readRows()).toStrictEqual([plain, note]);
+  });
 });
 
 function createComponent(labelIndexComponent = createLabelIndexComponent()): PropertyLinkSuggestComponent {

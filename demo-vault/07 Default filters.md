@@ -9,6 +9,11 @@ The `Stories/` folder holds two stories from 2016:
 - `Stories/Harbour.md`, finished.
 - `Stories/Harbour lights.md`, with `draft: true` in its properties (the YAML frontmatter at the top of the note).
 
+The `Leases/` folder holds two leases:
+
+- `Leases/Office lease.md`, which ended on 2019-12-31, as its `endDate` says.
+- `Leases/Office lease renewed.md`, which runs until 2099-12-31.
+
 ## Hide the drafts
 
 ```code-button
@@ -50,6 +55,34 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[draft:true]');
 
 Half a name is not enough: `[dra:true]` leaves the filter on.
 
+## List notes last instead
+
+A lease that has ended is another matter: you still look it up now and then, but it should not come before the one that is running. **Default filters that list last** takes the same filters, and lists the notes that fail one below all the others instead of hiding them.
+
+```code-button
+---
+caption: Search office lease
+---
+require('/demoSetup.ts').openSwitcherWithQuery(app, 'office lease');
+```
+
+The lease that ended comes first, because its name is exactly what you typed. Now list the ended ones last, and search again:
+
+```code-button
+---
+caption: List what has ended last
+---
+await require('/demoSetup.ts').setSetting(app, 'listLastFilters', ['-[endDate < today]']);
+```
+
+Manual equivalent: type `-[endDate < today]` into **Default filters that list last** in **Settings -> Community plugins -> `Alias Quick Switcher`**.
+
+`Leases/Office lease renewed` is first now, and the old lease follows it.
+
+- [05 Properties](<./05 Properties.md>) says what else a date can be compared with. A note with no `endDate` stays where it was.
+- An ended lease stays last even if you type its whole name or open it often. A query that names the property, such as `[endDate] office lease`, puts it back in its place.
+- A note that fails a filter of both kinds is hidden.
+
 ## Write a filter
 
 - One filter per line, in the syntax of [05 Properties](<./05 Properties.md>). A note has to satisfy every line.
@@ -58,7 +91,7 @@ Half a name is not enough: `[dra:true]` leaves the filter on.
 - A query turns off a whole line, so put terms you want to turn off separately on lines of their own.
 - Only property terms work here. To leave out a folder for good, use **Excluded paths**.
 
-The filters also hold for the recently opened notes an empty query lists. In a link, such as `[[[year:2016]`, they hold only once you turn on **Default filters in links**, and the last row works there too.
+Both kinds of filters also hold for the recently opened notes an empty query lists. In a link, such as `[[[year:2016]`, they hold only once you turn on **Default filters in links**, and the last row works there too.
 
 ## Default filters or `Advanced Exclude`
 
@@ -73,7 +106,8 @@ So use `Advanced Exclude` for what should stay out of sight in Obsidian, a defau
 
 ```code-button
 ---
-caption: Restore the default
+caption: Restore the defaults
 ---
 await require('/demoSetup.ts').setSetting(app, 'defaultFilters', []);
+await require('/demoSetup.ts').setSetting(app, 'listLastFilters', []);
 ```

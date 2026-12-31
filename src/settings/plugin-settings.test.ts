@@ -53,6 +53,7 @@ describe('PluginSettings', () => {
   it('should hide nothing by a default filter until the user sets one', () => {
     const settings = new PluginSettings();
     expect(settings.defaultFilters).toEqual([]);
+    expect(settings.listLastFilters).toEqual([]);
     expect(settings.shouldApplyDefaultFiltersToLinks).toBe(false);
   });
 

@@ -51,7 +51,9 @@ const FIXTURE_FILES: Record<string, string> = {
   'Kyiv City.md': '---\naliases:\n  - Київ\n---\n',
   'L.md': '---\nkey]x: val\n---\n',
   'M.md': '---\nnum: 42\nflag: true\n---\n',
-  'N.md': '---\nisoCode: u k\n---\n'
+  'N.md': '---\nisoCode: u k\n---\n',
+  'O.md': '---\nendDate: 2019-12-31\n---\n',
+  'P.md': '---\nendDate: 2099-12-31\n---\n'
 };
 
 const PARITY_QUERIES = [
@@ -102,12 +104,23 @@ describe('Property terms', () => {
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 
   /*
-   * The one deliberate difference: core Search matches a link value by its raw text alone, and finds nothing here.
+   * Two deliberate differences. This one: core Search matches a link value by its raw text alone, and finds nothing here.
    */
   it('should match a link value by the alias of the note it points to, where core Search does not', async () => {
     const folder = await createFixture();
     expect(await searchWithCore({ folder, query: '[location:Київ]' })).toStrictEqual([]);
     expect(await searchWithSwitcher({ folder, query: '[location:Київ]' })).toStrictEqual(['F.md']);
+  }, TEST_TIMEOUT_IN_MILLISECONDS);
+
+  /*
+   * The other: core Search takes the whole text for a property's name. A release that gives it a meaning there fails here.
+   */
+  it('should compare dates, where core Search looks for a property of that name', async () => {
+    const folder = await createFixture();
+    for (const query of ['[endDate < today]', '[endDate<=2019-12-31]']) {
+      expect(await searchWithCore({ folder, query })).toStrictEqual([]);
+      expect(await searchWithSwitcher({ folder, query })).toStrictEqual(['O.md']);
+    }
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 
   it('should turn a property term typed after [[ into an ordinary link', async () => {

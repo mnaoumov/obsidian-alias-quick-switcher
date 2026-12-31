@@ -695,6 +695,87 @@ describe('the default filters', () => {
   });
 });
 
+describe('the default filters that list last', () => {
+  const LEASE_FILES: Record<string, string> = {
+    'Leases/Lease.md': '---\nendDate: 2019-12-31\nkind: lease\n---\n',
+    'Leases/Lease renewed.md': '---\nendDate: 2099-12-31\nkind: lease\n---\n',
+    'Leases/Lease template.md': '---\nkind: lease\n---\n',
+    'Old/Old.md': '---\naliases:\n  - Lease archive\nendDate: 2019-12-31\n---\n'
+  };
+
+  const ENDED = 'Leases/Lease.md';
+  const RENEWED = 'Leases/Lease renewed.md';
+  const TEMPLATE = 'Leases/Lease template.md';
+  const ARCHIVE = 'Old/Old.md';
+
+  async function useFiles(files: Record<string, string>): Promise<void> {
+    const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
+    app = AppMock.createConfigured__({ files }).asOriginalType__();
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker = { lastOpenFiles: [] };
+  }
+
+  beforeEach(async () => {
+    await useFiles(LEASE_FILES);
+    settings.listLastFilters = ['-[endDate < today]'];
+  });
+
+  it('should list the notes whose date has passed below all the others, with no row for them', () => {
+    // Without the filter the ended lease is first: its name is the query.
+    expect(rowsFor('lease')).toStrictEqual([RENEWED, TEMPLATE, ENDED, ARCHIVE]);
+    settings.listLastFilters = [];
+    expect(rowsFor('lease')[0]).toBe(ENDED);
+  });
+
+  it('should list them last for a query by another property', () => {
+    expect(rowsFor('[kind:lease]')).toStrictEqual([RENEWED, TEMPLATE, ENDED]);
+    expect(rowsFor('[kind:lease] lease')).toStrictEqual([RENEWED, TEMPLATE, ENDED]);
+  });
+
+  it('should list them last among the recently opened', () => {
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker.lastOpenFiles = [ENDED, TEMPLATE, RENEWED];
+    expect(rowsFor('')).toStrictEqual([TEMPLATE, RENEWED, ENDED]);
+  });
+
+  it('should leave them in their place for a query that names the property', () => {
+    expect(rowsFor('[endDate] lease')[0]).toBe(ENDED);
+  });
+
+  it('should keep them last however much they are used, the used one first among them', () => {
+    usageLevels = new Map([[ARCHIVE, 5], [TEMPLATE, 1]]);
+    // Half a word, so that no note's name is typed in full.
+    expect(rowsFor('leas')).toStrictEqual([TEMPLATE, RENEWED, ARCHIVE, ENDED]);
+  });
+
+  it('should not let one of them take the place of the only note with the typed name', async () => {
+    await useFiles({
+      'Lease agenda.md': 'body',
+      'Now/Lease.md': '---\nendDate: 2099-12-31\n---\n',
+      'Then/Lease.md': '---\nendDate: 2019-12-31\n---\n'
+    });
+    usageLevels = new Map([['Lease agenda.md', 5]]);
+    expect(rowsFor('lease')).toStrictEqual(['Now/Lease.md', 'Lease agenda.md', 'Then/Lease.md']);
+  });
+
+  it('should hide a note that fails a filter of both kinds, and list it first once asked for', () => {
+    settings.defaultFilters = ['-[endDate:2019]'];
+    const modal = createModal();
+    expect(describeRows(modal.getSuggestions('lease'))).toStrictEqual([RENEWED, TEMPLATE, 2]);
+    modal.selectSuggestion({ hiddenCount: 2 }, new MouseEvent('click'));
+    expect(describeRows(modal.getSuggestions('lease')).slice(-2)).toStrictEqual([RENEWED, TEMPLATE]);
+  });
+
+  it('should keep the values offered for a term above every note', () => {
+    expect(rowsFor('[kind:lea')).toStrictEqual(['[kind:"lease"] ', RENEWED, TEMPLATE, ENDED]);
+  });
+
+  it('should read the filters afresh at the next opening', () => {
+    const modal = createModal();
+    settings.listLastFilters = [];
+    modal.onOpen();
+    expect(describeRows(modal.getSuggestions('lease'))[0]).toBe(ENDED);
+  });
+});
+
 describe('the algorithm settings', () => {
   it('should reject a non-contiguous segment under substring matching', () => {
     expect(openTargetsFor('Chrl')).toStrictEqual([]);

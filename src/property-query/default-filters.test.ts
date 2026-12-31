@@ -87,12 +87,24 @@ describe('DefaultFilters', () => {
     expect(hiddenFor([filter], '[/^dr/]')).toStrictEqual(['Draft.md']);
   });
 
+  it.each([
+    ['[endDate]', []],
+    ['[endDate > 2026-01-01]', []],
+    ['[draft]', ['Ended.md']]
+  ])('should hold a date comparison to a query, except one that names its property: %s', (query, expected) => {
+    const checkFails = new DefaultFilters({
+      context: { ...context, getFrontmatter: (file): FrontMatterCache => ({ endDate: file.path === 'Ended.md' ? '2019-12-31' : '2099-12-31' }) },
+      filters: ['-[endDate < today]']
+    }).createFailureChecker(parsePropertyQuery(query));
+    expect(['Ended.md', 'Running.md'].filter((path) => checkFails(castTo<TFile>({ path })))).toStrictEqual(expected);
+  });
+
   it('should test a note once per filter, however many queries ask', () => {
     const getFrontmatter = vi.fn(context.getFrontmatter);
     const defaultFilters = new DefaultFilters({ context: { ...context, getFrontmatter }, filters: ['-[draft:true]'] });
 
     for (const query of ['s', 'st']) {
-      const checkIsHidden = defaultFilters.createHiddenChecker(parsePropertyQuery(query));
+      const checkIsHidden = defaultFilters.createFailureChecker(parsePropertyQuery(query));
       expect(FILES.filter((file) => checkIsHidden(file)).map((file) => file.path)).toStrictEqual(['Draft.md']);
     }
 
@@ -110,7 +122,9 @@ describe('validateDefaultFilters', () => {
   it.each([
     [[]],
     [['']],
-    [['-[draft:true]', '[type:story] OR [type:poem]', '[/^dra/:true]']]
+    [['-[draft:true]', '[type:story] OR [type:poem]', '[/^dra/:true]']],
+    [['-[endDate < today]', '-["end date" >= 2026-01-31]', '-[/(?<=end)Date/:x]']],
+    [['-["endDate < today"]', '-[endDate:"< today"]', '-[status:<none>]']]
   ])('should accept %j', (filters) => {
     expect(validateDefaultFilters(filters)).toBeNull();
   });
@@ -125,9 +139,23 @@ describe('validateDefaultFilters', () => {
   ])('should reject %s and name it', (filter) => {
     expect(validateDefaultFilters(['-[draft:true]', filter])).toBe(`"${filter}" is not a property term such as -[draft:true]`);
   });
+
+  it.each([
+    '-[endDate < tomorrow]',
+    '-[endDate < 2026-02-31]',
+    '-[endDate = today]',
+    '-["end date" < tomorrow]',
+    '-["endDate"= today]',
+    '-[/Date$/ < tomorrow]',
+    '-[endDate:<today]',
+    '-[endDate: >= 2026-01-31]',
+    '-[endDate:< today'
+  ])('should say that %s compares no dates', (filter) => {
+    expect(validateDefaultFilters([filter])).toBe(`"${filter}" compares no dates. Write a date comparison as -[endDate < today] or -[endDate < 2026-01-31]`);
+  });
 });
 
 function hiddenFor(filters: string[], query: string): string[] {
-  const checkIsHidden = new DefaultFilters({ context, filters }).createHiddenChecker(parsePropertyQuery(query));
+  const checkIsHidden = new DefaultFilters({ context, filters }).createFailureChecker(parsePropertyQuery(query));
   return FILES.filter((file) => checkIsHidden(file)).map((file) => file.path);
 }

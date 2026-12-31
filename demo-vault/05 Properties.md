@@ -62,7 +62,25 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[isoCode:uk OR en]');
 | `[isoCode:/^uk$/]` | a regular expression, for a key or a value |
 | `[status] -[status:Draft]` | `-` before a term: the term does not hold |
 
-Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
+Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. There are two differences. One is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. The other is dates, below. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
+
+## Compare dates
+
+Core Search looks for text only, so it cannot say that a date has passed. Here a term without a `:` can compare a property with a day:
+
+```code-button
+---
+caption: Search [endDate < today]
+---
+require('/demoSetup.ts').openSwitcherWithQuery(app, '[endDate < today]');
+```
+
+`Leases/Office lease` comes back, whose `endDate` is `2019-12-31`. `Leases/Office lease renewed`, which runs until 2099, does not.
+
+- The comparisons are `<`, `<=`, `>` and `>=`, to `today` or to a day written as `2026-01-31`.
+- Whole days are compared, in your time zone. The time in a value such as `2026-01-31T10:00` does not count.
+- A list matches when any of its dates does, a link to a daily note counts as the date the note is named by, even before that note exists, and a value that is no date never matches.
+- `[endDate:<today]`, with a `:`, still looks for the text `<today`, as in core Search. For a property whose name reads like a comparison, quote the name: `["endDate < today"]`.
 
 ## On every query
 

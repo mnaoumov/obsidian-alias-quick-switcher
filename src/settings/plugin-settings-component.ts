@@ -45,6 +45,7 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
     super.registerValidators();
     this.registerValidator('recentFilesBoostCount', (value): null | string => value < 0 ? 'The recency tiebreak cannot be negative' : null);
     this.registerValidator('defaultFilters', validateDefaultFilters);
+    this.registerValidator('listLastFilters', validateDefaultFilters);
     // An entry that is not a valid pattern does not throw when assigned — the whole list silently falls back to its
     // default pattern — so this validator is the only thing that tells the user their pattern is broken.
     this.registerValidator('excludedPathPatterns', pathsValidator);

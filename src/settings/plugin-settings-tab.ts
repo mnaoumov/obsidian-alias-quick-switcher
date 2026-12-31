@@ -97,7 +97,36 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
       }),
       this.settingEx({
         desc: createFragment((f) => {
-          f.appendText('Also apply the default filters to the notes offered for a property term in a link, such as ');
+          f.appendText('The same kind of filter, for notes to keep in the list but below all the others: ');
+          appendCodeBlock(f, '-[endDate < today]');
+          f.appendText(' puts the notes whose ');
+          appendCodeBlock(f, 'endDate');
+          f.appendText(' has passed last, however well they match and however often you open them. A date is compared with ');
+          appendCodeBlock(f, '<');
+          f.appendText(', ');
+          appendCodeBlock(f, '<=');
+          f.appendText(', ');
+          appendCodeBlock(f, '>');
+          f.appendText(' or ');
+          appendCodeBlock(f, '>=');
+          f.appendText(', to ');
+          appendCodeBlock(f, 'today');
+          f.appendText(' or a day such as ');
+          appendCodeBlock(f, '2026-01-31');
+          f.appendText(', in the filters above too.');
+          f.createEl('br');
+          f.appendText('A query that names the property itself turns that line off.');
+        }),
+        name: 'Default filters that list last',
+        render: (setting) => {
+          setting.addMultipleText((multipleText) => {
+            this.bind({ propertyName: 'listLastFilters', valueComponent: multipleText });
+          });
+        }
+      }),
+      this.settingEx({
+        desc: createFragment((f) => {
+          f.appendText('Also apply both kinds of default filters to the notes offered for a property term in a link, such as ');
           appendCodeBlock(f, '[[[isoCode:uk]');
           f.appendText('.');
         }),

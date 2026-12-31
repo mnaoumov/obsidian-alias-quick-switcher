@@ -16,7 +16,13 @@
  * - Inside a quoted value `\"` is a literal quote.
  * - An unclosed term still counts: `[isoCode:uk` finds what `[isoCode:uk]` does — which is what lets a value be
  *   completed while it is still being typed.
+ *
+ * One term is this plugin's own: a date comparison, `[endDate < today]`, which `date-comparison.ts` reads.
  */
+
+import type { DateComparison } from './date-comparison.ts';
+
+import { parseDateComparison } from './date-comparison.ts';
 
 /**
  * How one piece of text in a term is tested.
@@ -43,6 +49,11 @@ export enum TextPatternKind {
  */
 export enum ValueConditionKind {
   /**
+   * `[property < today]` — some element of the value is a date that passes the comparison.
+   */
+  DateComparison = 'DateComparison',
+
+  /**
    * `[property]` — the property is there, whatever it holds.
    */
   Exists = 'Exists',
@@ -56,6 +67,14 @@ export enum ValueConditionKind {
    * `[property:null]` — the property is there and holds nothing.
    */
   Null = 'Null'
+}
+
+/**
+ * The `[property < today]` form.
+ */
+export interface DateComparisonValueCondition {
+  readonly comparison: DateComparison;
+  readonly kind: ValueConditionKind.DateComparison;
 }
 
 /**
@@ -199,7 +218,7 @@ interface SymbolValueToken {
   readonly kind: 'close' | 'open' | 'or';
 }
 
-type ValueCondition = ExpressionValueCondition | NonExpressionValueCondition;
+type ValueCondition = DateComparisonValueCondition | ExpressionValueCondition | NonExpressionValueCondition;
 
 type ValueToken = PatternValueToken | SymbolValueToken;
 
@@ -362,7 +381,13 @@ function parseKey(source: string): TextPattern {
   const trimmed = source.trim();
 
   if (trimmed.startsWith('"')) {
-    return { kind: TextPatternKind.Phrase, text: readQuoted(trimmed, 0).text };
+    const quoted = readQuoted(trimmed, 0);
+
+    // A comparison that could not be read, such as `"endDate" < tomorrow`, is a name nothing has, as it is without the
+    // quotes. Dropping what follows the quote would find every note with an `endDate`.
+    return /^\s*[<>=]/.test(trimmed.slice(quoted.endIndex))
+      ? { kind: TextPatternKind.Word, text: trimmed }
+      : { kind: TextPatternKind.Phrase, text: quoted.text };
   }
 
   const lastSlashIndex = trimmed.lastIndexOf('/');
@@ -479,15 +504,20 @@ function scanTerm(query: string, startIndex: number, isNegated: boolean): Scanne
   }
 
   const keySource = query.slice(keyStart, index).trim();
-  const key = parseKey(keySource);
 
   if (index >= query.length || query.charAt(index) === ']') {
+    // Only a term with no `:` can be one: after it, `<` is text to look for, as in core Search.
+    const dateComparison = parseDateComparison(keySource);
     return {
       endIndex: Math.min(index + 1, query.length),
       openValueTerm: null,
-      term: { isNegated, key, value: { kind: ValueConditionKind.Exists } }
+      term: dateComparison
+        ? { isNegated, key: parseKey(dateComparison.keySource), value: { comparison: dateComparison.comparison, kind: ValueConditionKind.DateComparison } }
+        : { isNegated, key: parseKey(keySource), value: { kind: ValueConditionKind.Exists } }
     };
   }
+
+  const key = parseKey(keySource);
 
   // Past the colon: the value runs to the `]` that sits outside every quote, regex and parenthesis.
   index++;

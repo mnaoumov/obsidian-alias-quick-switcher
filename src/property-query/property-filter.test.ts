@@ -131,6 +131,39 @@ describe('checkPropertyQuery, matched against what core Search returned for the 
   });
 });
 
+describe('a date comparison, which core Search does not have', () => {
+  const DATED: Record<string, FrontMatterCache> = {
+    'Daily note.md': { endDate: '[[Day before]]' },
+    'Day to come.md': { endDate: '[[Daily/2027-01-31|the end of January]]' },
+    'Ended.md': { endDate: '2026-06-14' },
+    'Endless.md': { endDate: null },
+    'Extended.md': { endDate: ['2026-06-14', '2027-06-14'] },
+    'Running.md': { endDate: '2027-06-14' },
+    'Vague.md': { endDate: 'soon' }
+  };
+
+  function datedPaths(query: string): string[] {
+    const datedContext: PropertyFilterContext = {
+      getFrontmatter: (file) => DATED[file.path] ?? null,
+      getLinkTargetNames: (file) => file.path === 'Daily note.md' ? ['2026-06-13'] : []
+    };
+    return Object.keys(DATED).filter((path) => checkPropertyQuery({ context: datedContext, file: castTo<TFile>({ path }), query: parsePropertyQuery(query) }));
+  }
+
+  it.each([
+    ['[endDate < 2026-06-15]', ['Daily note.md', 'Ended.md', 'Extended.md']],
+    ['[endDate > 2026-06-15]', ['Day to come.md', 'Extended.md', 'Running.md']],
+    ['[end < 2026-06-14]', ['Daily note.md']],
+    ['["end" < 2026-06-15]', []],
+    ['-[endDate < 2026-06-15]', ['Day to come.md', 'Endless.md', 'Running.md', 'Vague.md']],
+    ['[endDate >= 2027-01-31] -[endDate > 2027-01-31]', ['Day to come.md']],
+    ['["endDate" < tomorrow]', []],
+    ['[endDate < 2026-06-14] OR [endDate:soon]', ['Daily note.md', 'Vague.md']]
+  ])('%s', (query, expected) => {
+    expect(datedPaths(query)).toStrictEqual(expected);
+  });
+});
+
 describe('collectPropertyValues', () => {
   it('should collect the values of every matching key, most common first', () => {
     expect(collectPropertyValues({ context, files: FILES, keyPattern: parsePropertyQuery('[iso]').groups[0]?.[0]?.key ?? expect.unreachable() }))

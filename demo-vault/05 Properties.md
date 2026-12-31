@@ -64,6 +64,10 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, '[isoCode:uk OR en]');
 
 Matching is case-insensitive, and an unquoted key or value matches part of a word, as in core Search. Every row of this table was checked against core Search in a real Obsidian, and the plugin's test suite repeats that check on every run. The one difference is link values: core Search matches only a link's raw text (`[location:Kyiv]` finds `[[Kyiv City]]`), while this plugin also matches the names of the note the link points to. Like core Search, a term does not look inside a nested property such as `address: { city: Lviv }`. One thing core Search has is not supported here: parentheses around whole terms.
 
+## On every query
+
+A term you would type every time, such as `-[draft:true]`, can be a default filter: see [07 Default filters](<./07 Default filters.md>).
+
 ## In a link
 
 In any note, type `[[` and then the term, as in `[[[isoCode:uk]`, and pick `Ukrainian`. An ordinary link, `[[Ukrainian]]`, is inserted in your usual link format. The term itself never reaches the note, so the link keeps working in a vault without this plugin.

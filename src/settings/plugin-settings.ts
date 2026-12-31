@@ -3,6 +3,15 @@ import { SegmentMatchMode } from '../matching/segment-matcher.ts';
 
 export class PluginSettings {
   /**
+   * Property terms every query is held to without typing them, one filter per entry, in the query syntax:
+   * `-[draft:true]` hides the notes with `draft: true` (and `draftOf: true`, which `-["draft":true]` does not). A query that names a filter's property turns that filter
+   * off for itself.
+   *
+   * Empty by default: nothing is hidden until the user asks for it.
+   */
+  public defaultFilters: string[] = [];
+
+  /**
    * Paths matching any of these are never offered as results. Matched against the whole vault-relative
    * path, so a pattern can exclude a folder or a single note. An entry is a plain path, a glob (it holds an
    * unescaped `*`, `?` or `[`), or a regular expression written `/pattern/flags`; every form matches
@@ -39,6 +48,13 @@ export class PluginSettings {
    * @default {@link SegmentMatchMode.Substring}
    */
   public segmentMatchMode: SegmentMatchMode = SegmentMatchMode.Substring;
+
+  /**
+   * Whether {@link PluginSettings.defaultFilters} also hold for the notes a property term in a `[[` link offers.
+   *
+   * Off by default: a link may point at any note, finished or not.
+   */
+  public shouldApplyDefaultFiltersToLinks = false;
 
   /**
    * Whether folders themselves appear as results, opening their folder note when picked.

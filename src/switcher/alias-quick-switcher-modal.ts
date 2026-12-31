@@ -1,16 +1,19 @@
 import type {
   App,
+  Hotkey,
   TAbstractFile,
   TFile,
   TFolder
 } from 'obsidian';
 
 import { MARKDOWN_FILE_EXTENSION } from '@mnaoumov/obsidian-lib/file-system';
+import { formatHotkey } from '@mnaoumov/obsidian-lib/hotkey';
 import { PathSettings } from '@mnaoumov/obsidian-lib/path-settings';
 import { addPluginCssClasses } from '@mnaoumov/obsidian-lib/plugin/plugin-context';
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import {
+  Platform,
   setIcon,
   SuggestModal
 } from 'obsidian';
@@ -40,6 +43,10 @@ import {
   SegmentMatchMode,
   tokenizeQuery
 } from '../matching/segment-matcher.ts';
+import {
+  DefaultFilters,
+  formatHiddenCount
+} from '../property-query/default-filters.ts';
 import { createPropertyFilterContext } from '../property-query/property-filter-context.ts';
 import {
   checkPropertyQuery,
@@ -49,6 +56,17 @@ import {
   parsePropertyQuery,
   quoteValue
 } from '../property-query/property-query-parser.ts';
+
+/**
+ * The last row of a list the default filters hid something from. Picking it shows what they hid and keeps the
+ * switcher open.
+ */
+export interface HiddenNotesRow {
+  /**
+   * How many notes the query finds that the filters hide.
+   */
+  readonly hiddenCount: number;
+}
 
 /**
  * A row that completes the property value being typed instead of opening a note. Picking it rewrites the
@@ -99,7 +117,7 @@ export interface Suggestion {
 /**
  * Any row the switcher shows.
  */
-export type SwitcherRow = PropertyValueCompletion | Suggestion;
+export type SwitcherRow = HiddenNotesRow | PropertyValueCompletion | Suggestion;
 
 /**
  * What the switcher reads out of the plugin's settings. Declared in full rather than derived from the
@@ -107,6 +125,11 @@ export type SwitcherRow = PropertyValueCompletion | Suggestion;
  * component hands out.
  */
 export interface SwitcherSettings {
+  /**
+   * Property terms every query is held to, unless it names their property itself.
+   */
+  readonly defaultFilters: readonly string[];
+
   /**
    * Paths matching any of these are never offered.
    */
@@ -194,6 +217,11 @@ interface Candidate {
 }
 
 /**
+ * Whether a candidate the query finds is listed. One the default filters hide is counted instead.
+ */
+type CandidateFilter = (candidate: Candidate) => boolean;
+
+/**
  * A {@link Suggestion} that actually matched, so it can be ordered.
  */
 interface MatchedSuggestion extends UsageRankedCandidate {
@@ -236,6 +264,11 @@ const LINK_TEXT_FLAIR_ICON_ID = 'lucide-link';
 const PROPERTY_FLAIR_ICON_ID = 'lucide-text';
 
 /**
+ * Shows the notes the default filters hide, for the rest of the switcher session.
+ */
+const SHOW_HIDDEN_HOTKEY: Hotkey = { key: 'D', modifiers: ['Mod'] };
+
+/**
  * How many rows the modal shows. Obsidian's own switcher settles on a list of this order, and a longer one
  * is scrolling rather than choosing.
  */
@@ -263,6 +296,7 @@ const VALUE_COMPLETION_LIMIT = 8;
 export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   private candidates: readonly Candidate[] = [];
   private candidatesByPath = new Map<string, Candidate>();
+  private defaultFilters: DefaultFilters;
   private excludedPaths = new PathSettings();
   private readonly labelIndex: LabelIndex;
   private readonly lastOpenFileIndexMap = new Map<string, number>();
@@ -275,6 +309,12 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   private readonly propertyValuesByKey = new Map<string, readonly PropertyValueCount[]>();
 
   private readonly settings: SwitcherSettings;
+
+  /**
+   * Set once the user asks for the notes the default filters hide, and kept until the switcher closes.
+   */
+  private shouldShowHidden = false;
+
   private readonly usageLevels: ReadonlyMap<string, number>;
 
   public constructor(params: AliasQuickSwitcherModalConstructorParams) {
@@ -283,10 +323,15 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     this.propertyFilterContext = createPropertyFilterContext(params.app, params.labelIndex);
     this.settings = params.settings;
     this.usageLevels = params.usageLevels;
+    this.defaultFilters = this.createDefaultFilters();
 
     addPluginCssClasses(this.containerEl, 'alias-quick-switcher-modal');
     this.setPlaceholder('Type a path, an alias, or any mixture of the two');
     this.limit = SUGGESTION_LIMIT;
+    this.scope.register(SHOW_HIDDEN_HOTKEY.modifiers, SHOW_HIDDEN_HOTKEY.key, () => {
+      this.showHidden();
+      return false;
+    });
   }
 
   public getSuggestions(query: string): SwitcherRow[] {
@@ -299,16 +344,34 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       ? this.candidates
       : this.candidates.filter((candidate) => excludedWords.every((word) => !candidate.haystack.includes(word)));
 
-    if (propertyQuery.groups.length === 0) {
-      const tokens = tokenizeQuery(propertyQuery.pathQuery);
-      return tokens.length === 0 ? this.collectRecentSuggestions(candidates) : this.matchCandidates(candidates, tokens);
+    const checkIsHidden = this.defaultFilters.createHiddenChecker(propertyQuery);
+    const hiddenPaths = new Set<string>();
+    const rows = this.collectRows(query, propertyQuery, candidates, (candidate) => {
+      if (!checkIsHidden(candidate.openTarget)) {
+        return true;
+      }
+
+      // By the file a pick opens, so a folder note found both as a file and as its folder counts once.
+      hiddenPaths.add(candidate.openTarget.path);
+      return this.shouldShowHidden;
+    });
+
+    if (this.shouldShowHidden) {
+      // First, right under any completion: left in their own order, those below the limit would still not be seen.
+      const noteRows = rows.filter((row) => checkIsNoteRow(row));
+      return [
+        ...rows.filter((row) => !checkIsNoteRow(row)),
+        ...noteRows.filter((row) => hiddenPaths.has(row.candidate.openTarget.path)),
+        ...noteRows.filter((row) => !hiddenPaths.has(row.candidate.openTarget.path))
+      ];
     }
 
-    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(candidates, propertyQuery)];
+    // Kept inside the limit the base class cuts the list at, or a long list would lose the row.
+    return hiddenPaths.size === 0 ? rows : [...rows.slice(0, SUGGESTION_LIMIT - 1), { hiddenCount: hiddenPaths.size }];
   }
 
   public onChooseSuggestion(row: SwitcherRow, event_: KeyboardEvent | MouseEvent): void {
-    if (checkIsValueCompletion(row)) {
+    if (!checkIsNoteRow(row)) {
       return;
     }
 
@@ -321,6 +384,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   public override onOpen(): void {
     this.excludedPaths = new PathSettings();
     this.excludedPaths.excludePaths = [...this.settings.excludedPathPatterns];
+    this.defaultFilters = this.createDefaultFilters();
+    this.shouldShowHidden = false;
     this.propertyValuesByKey.clear();
     this.rememberRecentFiles();
     this.candidates = this.buildCandidates();
@@ -343,19 +408,29 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       return;
     }
 
+    if (!checkIsNoteRow(row)) {
+      renderHiddenNotesRow(row, el);
+      return;
+    }
+
     this.renderNoteSuggestion(row, el);
   }
 
   /**
    * Picking a value completion rewrites the query instead of closing the switcher, so the user goes straight on
-   * to the notes the completed term finds.
+   * to the notes the completed term finds. Picking the hidden-notes row lists them in place.
    *
    * @param row - The picked row.
    * @param event_ - The pick.
    */
   public override selectSuggestion(row: SwitcherRow, event_: KeyboardEvent | MouseEvent): void {
-    if (!checkIsValueCompletion(row)) {
+    if (checkIsNoteRow(row)) {
       super.selectSuggestion(row, event_);
+      return;
+    }
+
+    if (!checkIsValueCompletion(row)) {
+      this.showHidden();
       return;
     }
 
@@ -463,14 +538,15 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
    *
    * @param candidates - The candidates the excluded words left.
    * @param propertyQuery - The parsed query.
+   * @param checkIsListed - Whether a note the query finds is listed.
    * @returns The note rows.
    */
-  private collectPropertySuggestions(candidates: readonly Candidate[], propertyQuery: PropertyQuery): Suggestion[] {
+  private collectPropertySuggestions(candidates: readonly Candidate[], propertyQuery: PropertyQuery, checkIsListed: CandidateFilter): Suggestion[] {
     const filtered = candidates.filter((candidate) => checkPropertyQuery({ context: this.propertyFilterContext, file: candidate.openTarget, query: propertyQuery }));
     const tokens = tokenizeQuery(propertyQuery.pathQuery);
 
-    return tokens.length > 0 ? this.matchCandidates(filtered, tokens) : filtered
-      .filter((candidate) => !candidate.isFolder)
+    return tokens.length > 0 ? this.matchCandidates(filtered, tokens, checkIsListed) : filtered
+      .filter((candidate) => !candidate.isFolder && checkIsListed(candidate))
       .sort((left, right) =>
         (this.usageLevels.get(right.path) ?? UNUSED_LEVEL) - (this.usageLevels.get(left.path) ?? UNUSED_LEVEL)
         || (this.lastOpenFileIndexMap.get(left.path) ?? Infinity) - (this.lastOpenFileIndexMap.get(right.path) ?? Infinity)
@@ -483,9 +559,10 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
    * The recently-opened list an empty path query shows, less what the excluded words drop.
    *
    * @param candidates - The candidates the excluded words left.
+   * @param checkIsListed - Whether a recent note is listed.
    * @returns The recent rows, most recent first.
    */
-  private collectRecentSuggestions(candidates: readonly Candidate[]): Suggestion[] {
+  private collectRecentSuggestions(candidates: readonly Candidate[], checkIsListed: CandidateFilter): Suggestion[] {
     const suggestions: Suggestion[] = [];
     const candidatesByPath = candidates === this.candidates ? this.candidatesByPath : new Map(candidates.map((candidate) => [candidate.path, candidate]));
     const seenPaths = new Set<string>();
@@ -500,10 +577,22 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       }
 
       seenPaths.add(path);
-      suggestions.push({ candidate, match: null, path: candidate.path });
+
+      if (checkIsListed(candidate)) {
+        suggestions.push({ candidate, match: null, path: candidate.path });
+      }
     }
 
     return suggestions;
+  }
+
+  private collectRows(query: string, propertyQuery: PropertyQuery, candidates: readonly Candidate[], checkIsListed: CandidateFilter): SwitcherRow[] {
+    if (propertyQuery.groups.length === 0) {
+      const tokens = tokenizeQuery(propertyQuery.pathQuery);
+      return tokens.length === 0 ? this.collectRecentSuggestions(candidates, checkIsListed) : this.matchCandidates(candidates, tokens, checkIsListed);
+    }
+
+    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(candidates, propertyQuery, checkIsListed)];
   }
 
   /**
@@ -545,7 +634,11 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       }));
   }
 
-  private matchCandidates(candidates: readonly Candidate[], tokens: readonly QueryToken[]): Suggestion[] {
+  private createDefaultFilters(): DefaultFilters {
+    return new DefaultFilters({ context: this.propertyFilterContext, filters: this.settings.defaultFilters });
+  }
+
+  private matchCandidates(candidates: readonly Candidate[], tokens: readonly QueryToken[], checkIsListed: CandidateFilter): Suggestion[] {
     const mode = this.settings.segmentMatchMode;
     const matched: MatchedSuggestion[] = [];
 
@@ -556,7 +649,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
 
       const match = matchPath({ mode, positions: candidate.positions, tokens });
 
-      if (match) {
+      // Hidden before the ranking, so a note the user cannot see never decides the order of the ones they can.
+      if (match && checkIsListed(candidate)) {
         matched.push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path, positions: candidate.positions });
       }
     }
@@ -666,6 +760,14 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       setIcon(auxEl.createSpan({ attr: { 'aria-label': flair.ariaLabel }, cls: 'suggestion-flair' }), flair.iconId);
     }
   }
+
+  /**
+   * Lists what the default filters hide until the switcher closes, whatever is typed next.
+   */
+  private showHidden(): void {
+    this.shouldShowHidden = true;
+    this.inputEl.dispatchEvent(new Event('input'));
+  }
 }
 
 function buildHaystack(path: string, positions: readonly PathPosition[]): string {
@@ -759,6 +861,10 @@ function checkIsLeafOnlyAliasMatch(suggestion: Suggestion): boolean {
   // the rendering is already the plain path and there is nothing to explain — is not caught by this.
   return leafMatch !== undefined && leafMatch !== null && checkIsAliasLike(leafMatch.source)
     && suggestion.match.positions.every((positionMatch, index) => index === leafIndex || positionMatch === null);
+}
+
+function checkIsNoteRow(row: SwitcherRow): row is Suggestion {
+  return 'candidate' in row;
 }
 
 function checkIsValueCompletion(row: SwitcherRow): row is PropertyValueCompletion {
@@ -857,6 +963,21 @@ function deduplicateByOpenTarget(suggestions: readonly MatchedSuggestion[]): Sug
  */
 function readRealName(position: PathPosition): string {
   return ensureNonNullable(position.labels[0], 'Every position is built with its real name first').text;
+}
+
+/**
+ * Renders the row that says the default filters hid something, and how to see it. A phone or a tablet gets no key
+ * to press, only the row.
+ *
+ * @param row - The row.
+ * @param el - The row element.
+ */
+function renderHiddenNotesRow(row: HiddenNotesRow, el: HTMLElement): void {
+  el.addClass('alias-quick-switcher-modal__hidden-notes');
+  const contentEl = el.createDiv({ cls: 'suggestion-content' });
+  contentEl.createDiv({ cls: 'suggestion-title', text: formatHiddenCount(row.hiddenCount) });
+  const hotkeyText = Platform.isMobile ? '' : ` or press ${formatHotkey({ hotkey: SHOW_HIDDEN_HOTKEY })}`;
+  contentEl.createDiv({ cls: 'suggestion-note', text: `Pick this row${hotkeyText} to show them` });
 }
 
 /**

@@ -82,6 +82,24 @@ interface CheckTermParams {
 }
 
 /**
+ * Whether a query's term names a property that a default filter reads. The filter's key is tested against the
+ * query's by the rule it is tested against a note by, so every property it can hide a note for turns it off:
+ * `draft` reads `draftReviewed` too, and `"draft"` does not. Never the other way round, because half a name typed
+ * on the way to another property names nothing yet. A `/regex/` in the query names every property it finds.
+ *
+ * @param filterKey - The filter term's key.
+ * @param queryKey - The query term's key.
+ * @returns Whether the query names a property of the filter.
+ */
+export function checkIsNamedByQuery(filterKey: TextPattern, queryKey: TextPattern): boolean {
+  if (queryKey.kind === TextPatternKind.Regex) {
+    return filterKey.kind === TextPatternKind.Regex ? filterKey.regex.source === queryKey.regex.source : checkPattern(queryKey, filterKey.text, true);
+  }
+
+  return checkPattern(filterKey, queryKey.text, true);
+}
+
+/**
  * Whether a note satisfies every group of a query.
  *
  * @param params - What to test.

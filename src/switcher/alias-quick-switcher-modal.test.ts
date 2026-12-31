@@ -1,5 +1,6 @@
 import type {
   App as AppOriginal,
+  KeymapContext,
   WorkspaceLeaf
 } from 'obsidian';
 import type { App } from 'obsidian-test-mocks/obsidian';
@@ -7,6 +8,7 @@ import type { App } from 'obsidian-test-mocks/obsidian';
 import { resolveFolderNoteConfig } from '@mnaoumov/obsidian-lib/folder-note';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+import { Platform } from 'obsidian';
 import {
   beforeEach,
   describe,
@@ -27,6 +29,7 @@ vi.mock('@mnaoumov/obsidian-lib/plugin/plugin-context', () => ({
 import type {
   PropertyValueCompletion,
   Suggestion,
+  SwitcherRow,
   SwitcherSettings
 } from './alias-quick-switcher-modal.ts';
 
@@ -559,6 +562,107 @@ describe('the used notes', () => {
   });
 });
 
+describe('the default filters', () => {
+  const STORY_FILES: Record<string, string> = {
+    'Stories/Harbour.md': '---\nyear: 2016\n---\n',
+    'Stories/Harbour lights.md': '---\ndraft: true\nyear: 2016\n---\n',
+    'Stories/Night/Night.md': '---\naliases:\n  - Harbour night\ndraft: true\n---\n'
+  };
+
+  beforeEach(async () => {
+    const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
+    appMock = AppMock.createConfigured__({ files: STORY_FILES });
+    app = appMock.asOriginalType__();
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker = { lastOpenFiles: [] };
+    settings.defaultFilters = ['-[draft:true]'];
+  });
+
+  it('should hide a note from a path query and count it in the last row, a folder note once', () => {
+    expect(rowsFor('harbour')).toStrictEqual(['Stories/Harbour.md', 2]);
+  });
+
+  it('should hide a note from a query by another property', () => {
+    expect(rowsFor('[year:2016]')).toStrictEqual(['Stories/Harbour.md', 1]);
+    expect(rowsFor('[year:2016] lights')).toStrictEqual([1]);
+  });
+
+  it('should hide a recently opened note from the empty query', () => {
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker.lastOpenFiles = ['Stories/Harbour lights.md', 'Stories/Harbour.md'];
+    expect(rowsFor('')).toStrictEqual(['Stories/Harbour.md', 1]);
+  });
+
+  it('should find the hidden notes for a query that names their property', () => {
+    expect(rowsFor('[draft:true]')).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Night/Night.md']);
+    expect(rowsFor('[draft] lights')).toStrictEqual(['Stories/Harbour lights.md']);
+  });
+
+  it('should add no row when nothing is hidden', () => {
+    expect(rowsFor('Stories/Harbour -lights -night')).toStrictEqual(['Stories/Harbour.md']);
+  });
+
+  it('should keep a hidden note hidden however much it is used, and out of the order of the others', () => {
+    usageLevels = new Map([['Stories/Harbour lights.md', 1]]);
+    expect(rowsFor('harbour')).toStrictEqual(['Stories/Harbour.md', 2]);
+  });
+
+  it('should keep the row inside the limit the list is cut at', async () => {
+    const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
+    const files = Object.fromEntries(Array.from({ length: 60 }, (_value, index) => [`Tale ${String(index)}.md`, 'body']));
+    app = AppMock.createConfigured__({ files: { ...files, 'Tale draft.md': '---\ndraft: true\n---\n' } }).asOriginalType__();
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker = { lastOpenFiles: [] };
+    const modal = createModal();
+    const rows = describeRows(modal.getSuggestions('tale'));
+    expect(rows).toHaveLength(50);
+    expect(rows.at(-1)).toBe(1);
+
+    // Revealed ABOVE the notes it ranks under, or the same limit would cut it off.
+    modal.selectSuggestion({ hiddenCount: 1 }, new MouseEvent('click'));
+    expect(describeRows(modal.getSuggestions('tale'))[0]).toBe('Tale draft.md');
+  });
+
+  it('should list the hidden notes once the row is picked, and hide them again at the next opening', () => {
+    const modal = createModal();
+    const inputListener = vi.fn();
+    modal.inputEl.addEventListener('input', inputListener);
+    const closeSpy = vi.spyOn(modal, 'close');
+
+    modal.selectSuggestion({ hiddenCount: 2 }, new MouseEvent('click'));
+
+    expect(inputListener).toHaveBeenCalledOnce();
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(describeRows(modal.getSuggestions('harbour'))).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Night/Night.md', 'Stories/Harbour.md']);
+    expect(describeRows(modal.getSuggestions('[year:201')).slice(-2)).toStrictEqual(['Stories/Harbour lights.md', 'Stories/Harbour.md']);
+
+    modal.onOpen();
+    expect(describeRows(modal.getSuggestions('harbour'))).toStrictEqual(['Stories/Harbour.md', 2]);
+  });
+
+  it('should list them on the key too', async () => {
+    const { Scope: ScopeMock } = await import('obsidian-test-mocks/obsidian');
+    const registerSpy = vi.spyOn(ScopeMock.prototype, 'register');
+    const modal = createModal();
+    const listener = ensureNonNullable(registerSpy.mock.calls.find(([modifiers, key]) => key === 'D' && modifiers?.join(',') === 'Mod'))[2];
+    expect(listener(new KeyboardEvent('keydown'), castTo<KeymapContext>({}))).toBe(false);
+    expect(describeRows(modal.getSuggestions('harbour'))).not.toContain(2);
+  });
+
+  it('should open nothing when the row reaches the choose handler', () => {
+    createModal().onChooseSuggestion({ hiddenCount: 2 }, new MouseEvent('click'));
+    expect(openFileMock).not.toHaveBeenCalled();
+  });
+
+  it('should say how many are hidden and how to show them, with no key on a phone', () => {
+    const el = createDiv();
+    createModal().renderSuggestion({ hiddenCount: 2 }, el);
+    expect(el.querySelector('.suggestion-title')?.textContent).toBe('2 hidden by default filters');
+    expect(el.querySelector('.suggestion-note')?.textContent).toMatch(/^Pick this row or press .*D to show them$/);
+
+    vi.spyOn(Platform, 'isMobile', 'get').mockReturnValue(true);
+    createModal().renderSuggestion({ hiddenCount: 2 }, el);
+    expect(el.querySelector('.suggestion-note')?.textContent).toBe('Pick this row to show them');
+  });
+});
+
 describe('the algorithm settings', () => {
   it('should reject a non-contiguous segment under substring matching', () => {
     expect(openTargetsFor('Chrl')).toStrictEqual([]);
@@ -604,6 +708,16 @@ function createModal(): AliasQuickSwitcherModal {
   return modal;
 }
 
+function describeRows(rows: readonly SwitcherRow[]): (number | string)[] {
+  return rows.map((row) => {
+    if ('hiddenCount' in row) {
+      return row.hiddenCount;
+    }
+
+    return 'candidate' in row ? row.candidate.openTarget.path : row.completion;
+  });
+}
+
 function flairLabelsOf(query: string): (null | string)[] {
   return [...renderFirst(query).querySelectorAll(':scope .suggestion-aux .suggestion-flair')]
     .map((flair) => flair.getAttribute('aria-label'));
@@ -619,6 +733,16 @@ function renderFirst(query: string): HTMLElement {
   const el = createDiv();
   modal.renderSuggestion(castTo<Suggestion>(suggestion), el);
   return el;
+}
+
+/**
+ * Every row of a query: the path a pick opens, or the count of the hidden-notes row.
+ *
+ * @param query - The query.
+ * @returns The rows.
+ */
+function rowsFor(query: string): (number | string)[] {
+  return describeRows(createModal().getSuggestions(query));
 }
 
 function suggestionsFor(query: string): Suggestion[] {

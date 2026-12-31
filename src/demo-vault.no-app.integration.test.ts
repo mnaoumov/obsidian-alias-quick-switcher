@@ -7,7 +7,7 @@ import process from 'node:process';
 // setting is documented in a note, and that the guard note/member still exist
 // (rename drift).
 //
-// The `Alpha/` and `Reference/` notes are the fixture the plugin is demonstrated ON, not lessons about it, so they sit
+// The `Alpha/`, `Reference/` and `Stories/` notes are the fixture the plugin is demonstrated ON, not lessons about it, so they sit
 // outside the authoring checks - they deliberately carry aliases and no explanatory prose, because that
 // is exactly the shape the switcher has to resolve.
 registerDemoVaultCoverageSuite({
@@ -19,7 +19,9 @@ registerDemoVaultCoverageSuite({
       'Reference/English.md',
       'Reference/Monthly report.md',
       'Reference/Report.md',
-      'Reference/Ukrainian.md'
+      'Reference/Ukrainian.md',
+      'Stories/Harbour lights.md',
+      'Stories/Harbour.md'
     ]
   },
   configInterfaces: [{ interfaceName: 'PluginSettings', sourcePath: 'src/settings/plugin-settings.ts' }],

@@ -1,3 +1,4 @@
+import type { PluginSettingsComponentBase } from '@mnaoumov/obsidian-lib/components/plugin-settings-component';
 import type {
   App,
   EditorSuggest
@@ -7,12 +8,14 @@ import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 
 import type { LabelIndexComponent } from '../label-index/label-index-component.ts';
+import type { PluginSettings } from '../settings/plugin-settings.ts';
 
 import { PropertyLinkSuggest } from './property-link-suggest.ts';
 
 interface PropertyLinkSuggestComponentConstructorParams {
   readonly app: App;
   readonly labelIndexComponent: LabelIndexComponent;
+  readonly pluginSettingsComponent: PluginSettingsComponentBase<PluginSettings>;
 }
 
 /**
@@ -25,11 +28,13 @@ interface PropertyLinkSuggestComponentConstructorParams {
 export class PropertyLinkSuggestComponent extends ComponentEx {
   private readonly app: App;
   private readonly labelIndexComponent: LabelIndexComponent;
+  private readonly pluginSettingsComponent: PluginSettingsComponentBase<PluginSettings>;
 
   public constructor(params: PropertyLinkSuggestComponentConstructorParams) {
     super();
     this.app = params.app;
     this.labelIndexComponent = params.labelIndexComponent;
+    this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
   public override onload(): void {
@@ -37,6 +42,10 @@ export class PropertyLinkSuggestComponent extends ComponentEx {
 
     const suggest = new PropertyLinkSuggest({
       app: this.app,
+      getDefaultFilters: (): readonly string[] => {
+        const { settings } = this.pluginSettingsComponent;
+        return settings.shouldApplyDefaultFiltersToLinks ? settings.defaultFilters : [];
+      },
       labelIndex: this.labelIndexComponent.labelIndex,
       // The same once-per-session re-read the switcher does on opening, so a link target's title properties
       // are the ones `Advanced Metadata Cache` holds now.

@@ -50,6 +50,12 @@ describe('PluginSettings', () => {
     expect(settings.excludedPathPatterns).toEqual([]);
   });
 
+  it('should hide nothing by a default filter until the user sets one', () => {
+    const settings = new PluginSettings();
+    expect(settings.defaultFilters).toEqual([]);
+    expect(settings.shouldApplyDefaultFiltersToLinks).toBe(false);
+  });
+
   /*
    * Both algorithms are the user's to choose, but the DEFAULTS carry a promise: substring matching is
    * predictable enough to run against a whole vault per keystroke, and tiered ranking is what keeps this

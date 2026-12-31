@@ -72,6 +72,44 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
       }),
       this.settingEx({
         desc: createFragment((f) => {
+          f.appendText('Property terms added to every query without typing them, one filter per line. A note is listed only when it satisfies them all, so ');
+          appendCodeBlock(f, '-[draft:true]');
+          f.appendText(' hides the notes whose ');
+          appendCodeBlock(f, 'draft');
+          f.appendText(' property is ');
+          appendCodeBlock(f, 'true');
+          f.appendText('. Mind the ');
+          appendCodeBlock(f, '-');
+          f.appendText(': without it, only the drafts are listed.');
+          f.createEl('br');
+          f.appendText('A query that names the property itself, such as ');
+          appendCodeBlock(f, '[draft:true]');
+          f.appendText(', turns that line off. As in a query, part of a name is enough for a filter; ');
+          appendCodeBlock(f, '-["draft":true]');
+          f.appendText(' reads that one property only. The last row of the list says how many notes are hidden; pick it to show them.');
+        }),
+        name: 'Default filters',
+        render: (setting) => {
+          setting.addMultipleText((multipleText) => {
+            this.bind({ propertyName: 'defaultFilters', valueComponent: multipleText });
+          });
+        }
+      }),
+      this.settingEx({
+        desc: createFragment((f) => {
+          f.appendText('Also apply the default filters to the notes offered for a property term in a link, such as ');
+          appendCodeBlock(f, '[[[isoCode:uk]');
+          f.appendText('.');
+        }),
+        name: 'Default filters in links',
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            this.bind({ propertyName: 'shouldApplyDefaultFiltersToLinks', valueComponent: toggle });
+          });
+        }
+      }),
+      this.settingEx({
+        desc: createFragment((f) => {
           f.appendText('Notes and folder notes can also be reached by a title property, not only by an alias. Which properties count is set once, in the Titles module of ');
           appendCodeBlock(f, 'Advanced Metadata Cache');
           f.appendText(', so every plugin that reads titles agrees. A row reached through one is marked with the property\'s own icon rather than the alias one, and names the property in its tooltip.');

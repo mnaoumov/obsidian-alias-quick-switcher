@@ -15,6 +15,8 @@ import {
   vi
 } from 'vitest';
 
+import type { NoteUsageComponent } from '../note-usage/note-usage-component.ts';
+
 import { LabelIndexComponent } from '../label-index/label-index-component.ts';
 import { PluginSettings } from '../settings/plugin-settings.ts';
 import { AliasQuickSwitcherComponent } from './alias-quick-switcher-component.ts';
@@ -91,6 +93,7 @@ function createComponent(): AliasQuickSwitcherComponent {
       }
     }),
     labelIndexComponent,
+    noteUsageComponent: strictProxy<NoteUsageComponent>({ getLevels: () => new Map() }),
     pluginSettingsComponent: strictProxy<PluginSettingsComponentBase<PluginSettings>>({ settings: new PluginSettings() })
   });
   component.load();

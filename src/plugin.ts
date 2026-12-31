@@ -19,6 +19,7 @@ import {
 import { AddAliasCommandHandler } from './aliases/add-alias-command-handler.ts';
 import { LabelIndexComponent } from './label-index/label-index-component.ts';
 import { PropertyLinkSuggestComponent } from './link-suggest/property-link-suggest-component.ts';
+import { NoteUsageComponent } from './note-usage/note-usage-component.ts';
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
 import { AliasQuickSwitcherComponent } from './switcher/alias-quick-switcher-component.ts';
@@ -109,11 +110,19 @@ export class Plugin extends PluginBase {
       })
     );
 
+    const noteUsageComponent = this.addChild(
+      new NoteUsageComponent({
+        app: this.app,
+        pluginSettingsComponent
+      })
+    );
+
     this.addChild(
       new AliasQuickSwitcherComponent({
         app: this.app,
         commandRegistrar: new PluginCommandRegistrar(this),
         labelIndexComponent,
+        noteUsageComponent,
         pluginSettingsComponent
       })
     );

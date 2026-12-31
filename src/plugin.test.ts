@@ -29,6 +29,7 @@ import { ADVANCED_METADATA_CACHE_API_CONTRACT } from './advanced-metadata-cache-
 import { AddAliasCommandHandler } from './aliases/add-alias-command-handler.ts';
 import { LabelIndexComponent } from './label-index/label-index-component.ts';
 import { PropertyLinkSuggestComponent } from './link-suggest/property-link-suggest-component.ts';
+import { NoteUsageComponent } from './note-usage/note-usage-component.ts';
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
 import { AliasQuickSwitcherComponent } from './switcher/alias-quick-switcher-component.ts';
@@ -141,6 +142,13 @@ vi.mock('./link-suggest/property-link-suggest-component.ts', () => ({
   })
 }));
 
+vi.mock('./note-usage/note-usage-component.ts', () => ({
+  // eslint-disable-next-line prefer-arrow-callback, func-names -- mock must be constructable with `new` and return a real loadable Component.
+  NoteUsageComponent: vi.fn(function () {
+    return new Component();
+  })
+}));
+
 vi.mock('./switcher/alias-quick-switcher-component.ts', () => ({
   // eslint-disable-next-line prefer-arrow-callback, func-names -- mock must be constructable with `new` and return a real loadable Component.
   AliasQuickSwitcherComponent: vi.fn(function () {
@@ -232,6 +240,7 @@ describe('Plugin', () => {
     expect(PluginSettingsTab).toHaveBeenCalledOnce();
     expect(PluginSettingsTabComponent).toHaveBeenCalledOnce();
     expect(LabelIndexComponent).toHaveBeenCalledOnce();
+    expect(NoteUsageComponent).toHaveBeenCalledOnce();
     expect(AliasQuickSwitcherComponent).toHaveBeenCalledOnce();
     expect(PropertyLinkSuggestComponent).toHaveBeenCalledOnce();
   });

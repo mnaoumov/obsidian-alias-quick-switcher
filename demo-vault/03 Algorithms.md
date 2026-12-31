@@ -1,6 +1,6 @@
 # Algorithms
 
-Two parts of the matching are yours to choose, because the sensible answers disagree about something real rather than cosmetic. Both live in **Settings -> Community plugins -> `Alias Quick Switcher`**, and the buttons below set them for you.
+Three parts of the matching are yours to choose, because the sensible answers disagree about something real rather than cosmetic. All of them live in **Settings -> Community plugins -> `Alias Quick Switcher`**, and the buttons below set them for you.
 
 ## Segment matching
 
@@ -48,6 +48,50 @@ await require('/demoSetup.ts').setSetting(app, 'rankingMode', 'LinkPicker');
 
 Type `Bravo` under each and watch where `Alpha/Bravo/Bravo` sits relative to the folder row that answers to `Delta`.
 
+## Notes you use first
+
+Both rankings compare names, so an old note whose name fits the query well stands above the note you work with every day whose name fits it a little less. Turn on `shouldRankUsedNotesFirst` and the notes you use come first instead.
+
+```code-button
+---
+caption: Rank notes you use first
+---
+await require('/demoSetup.ts').setSetting(app, 'shouldRankUsedNotesFirst', true);
+```
+
+This vault has an old `Reference/Report` and a `Reference/Monthly report`. Open [Monthly report](<./Reference/Monthly report.md>), so there is a use to count, come back here and search for `rep`:
+
+```code-button
+---
+caption: Search rep
+---
+require('/demoSetup.ts').openSwitcherWithQuery(app, 'rep');
+```
+
+`Monthly report` is above `Report`, although `Report` is the one that starts with what you typed. Now type the whole name:
+
+```code-button
+---
+caption: Search report
+---
+require('/demoSetup.ts').openSwitcherWithQuery(app, 'report');
+```
+
+`Report` is first again. The order is:
+
+1. The note whose name you typed in full, when no other note has that name. Only another note's own file name counts there, not its aliases. An alias or a title typed in full works the same way, if `rankingMode` already puts its note first.
+2. The notes you use, the most used first. Every opening counts, and its weight halves every week, so a daily note stays above one you opened once today. Opening a note again within an hour counts once. Notes used about equally keep the order of `rankingMode`.
+3. Everything else, in the order of `rankingMode`.
+
+A note opened once counts for about a month. It is lifted only when what you typed stands unbroken in its name, an alias or a title, so a match on its folder alone, on a link text or on scattered letters changes nothing. A folder is lifted by the use of its folder note.
+
+```code-button
+---
+caption: Rank by the names alone
+---
+await require('/demoSetup.ts').setSetting(app, 'shouldRankUsedNotesFirst', false);
+```
+
 ## Why they are settings at all
 
-Neither pair has a right answer that holds for every vault. A vault where aliases are the real names — every folder note called `!`, say — is better served by ranking that treats an alias as an equal; a vault where aliases are occasional nicknames is better served by keeping them behind real names. Rather than pick one and defend it, the plugin ships both and lets the vault decide.
+None of them has a right answer that holds for every vault. A vault where aliases are the real names — every folder note called `!`, say — is better served by ranking that treats an alias as an equal; a vault where aliases are occasional nicknames is better served by keeping them behind real names. A vault with years of old notes gains from ranking by use; one you look things up in by exact names does not. Rather than pick one answer and defend it, the plugin ships them all and lets the vault decide.

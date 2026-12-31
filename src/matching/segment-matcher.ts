@@ -169,11 +169,36 @@ export interface Label {
 export type LabelSource = AliasLabelSource | LinkTextLabelSource | PropertyLabelSource | RealNameLabelSource;
 
 /**
+ * One way the end of the query stands unbroken in a name the leaf was given.
+ */
+export interface LeafNameMatch {
+  /**
+   * Whether the name is the leaf's real name rather than an alias or a title.
+   */
+  readonly isRealName: boolean;
+
+  /**
+   * How well the end of the query matched the name. Never {@link LabelMatchQuality.Subsequence}.
+   */
+  readonly quality: LabelMatchQuality;
+
+  /**
+   * How many of the query's last tokens the name took. The ones before them lie over the folders above.
+   */
+  readonly tokenCount: number;
+}
+
+/**
  * A label that is the display text of a link pointing at the file.
  */
 export interface LinkTextLabelSource {
   readonly kind: LabelSourceKind.LinkText;
 }
+
+/**
+ * Parameters for {@link matchLeafNames}, which asks another question of the same query and path.
+ */
+export type MatchLeafNamesParams = MatchPathParams;
 
 /**
  * Parameters for {@link matchPath}.
@@ -676,6 +701,47 @@ class PathMatcher {
  */
 export function checkIsAliasLike(source: LabelSource): boolean {
   return source.kind !== LabelSourceKind.RealName;
+}
+
+/**
+ * Finds every way the end of the query stands unbroken in a name the leaf was GIVEN: its real name, an alias or a title,
+ * but not a link text.
+ *
+ * {@link matchPath} cannot answer this from the one match it keeps. It prefers the outermost position and the better tier
+ * to the better name, so `project plan` over `Projects/Project plan` comes back as the folder plus `plan`, and a query
+ * that is a whole alias comes back as a mere part of the real name.
+ *
+ * @param params - The path's positions, the tokenized query, and the per-segment match rule for the folders.
+ * @returns The matches, the ones that took the most tokens first.
+ */
+export function matchLeafNames(params: MatchLeafNamesParams): LeafNameMatch[] {
+  const { mode, positions, tokens } = params;
+  const isEmojiInsensitive = tokens.every((token) => !hasEmoji(token.text));
+  const names = ensureNonNullable(positions.at(-1), 'A candidate has a leaf').labels.filter(({ source }) => source.kind !== LabelSourceKind.LinkText);
+  const matches: LeafNameMatch[] = [];
+
+  // A name takes tokens joined by whitespace only, so the run cannot reach back over the last slash.
+  const lastBoundaryIndex = tokens.map((token) => token.isAfterHardBoundary).lastIndexOf(true);
+
+  for (let startIndex = Math.max(0, lastBoundaryIndex); startIndex < tokens.length; startIndex++) {
+    const segment = tokens.slice(startIndex).map((token) => token.text).join(' ');
+    const runMatches: LeafNameMatch[] = [];
+
+    for (const { source, text } of names) {
+      const labelMatch = matchLabel({ isEmojiInsensitive, label: text, mode: SegmentMatchMode.Substring, segment });
+
+      if (labelMatch) {
+        runMatches.push({ isRealName: !checkIsAliasLike(source), quality: labelMatch.quality, tokenCount: tokens.length - startIndex });
+      }
+    }
+
+    // Asked last, because it is the expensive half and most runs match no name.
+    if (runMatches.length > 0 && (startIndex === 0 || matchPath({ mode, positions: positions.slice(0, -1), tokens: tokens.slice(0, startIndex) }))) {
+      matches.push(...runMatches);
+    }
+  }
+
+  return matches;
 }
 
 /**

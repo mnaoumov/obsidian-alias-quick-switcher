@@ -41,6 +41,7 @@ const EXPECTED_BOUND_KEYS: (keyof PluginSettings)[] = [
   'shouldIncludeFolders',
   'shouldIncludeNonMarkdownFiles',
   'shouldMatchLinkTexts',
+  'shouldRankUsedNotesFirst',
   'shouldReplaceQuickSwitcher'
 ];
 

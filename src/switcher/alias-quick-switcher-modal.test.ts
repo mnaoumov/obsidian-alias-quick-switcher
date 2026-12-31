@@ -84,6 +84,11 @@ let titlePropertyNames: string[];
  */
 let linkTextsByPath: Map<string, string[]>;
 
+/**
+ * How much each file is used, by path. Empty is what the modal gets while `Rank notes you use first` is off.
+ */
+let usageLevels: Map<string, number>;
+
 beforeEach(async () => {
   vi.restoreAllMocks();
   const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
@@ -95,6 +100,7 @@ beforeEach(async () => {
   settings = new PluginSettings();
   titlePropertyNames = [];
   linkTextsByPath = new Map();
+  usageLevels = new Map();
 });
 
 describe('the nine query forms measured against the built-in switcher', () => {
@@ -439,6 +445,12 @@ describe('property terms', () => {
     expect(openTargetsFor('[isoCode:uk]')).toStrictEqual(['Reference/Language/Ukrainian.md', 'Reference/Language/Ukrainian Sign.md']);
   });
 
+  it('should list a used match before a recently opened one', () => {
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker.lastOpenFiles = ['Reference/Language/Ukrainian Sign.md'];
+    usageLevels = new Map([['Reference/Language/Ukrainian.md', 0]]);
+    expect(openTargetsFor('[isoCode:uk]')).toStrictEqual(['Reference/Language/Ukrainian.md', 'Reference/Language/Ukrainian Sign.md']);
+  });
+
   it('should match a quoted value as a whole word', () => {
     expect(openTargetsFor('[isoCode:"uk"]')).toStrictEqual(['Reference/Language/Ukrainian.md']);
   });
@@ -530,6 +542,23 @@ describe('property terms', () => {
   });
 });
 
+describe('the used notes', () => {
+  it('should put a used note above one whose name fits the query better', () => {
+    expect(openTargetsFor('A')[0]).not.toBe('Alpha/Hotel/India.md');
+    usageLevels = new Map([['Alpha/Hotel/India.md', 0]]);
+    expect(openTargetsFor('A')[0]).toBe('Alpha/Hotel/India.md');
+  });
+
+  it('should lift a folder by the use of its folder note, and offer that note once', () => {
+    const query = 'l';
+    expect(suggestionsFor(query)[0]?.path).not.toBe('Alpha/Bravo');
+    usageLevels = new Map([['Alpha/Bravo/Bravo.md', 0]]);
+    const suggestions = suggestionsFor(query);
+    expect(suggestions[0]?.path).toBe('Alpha/Bravo');
+    expect(suggestions.filter(({ candidate }) => candidate.openTarget.path === 'Alpha/Bravo/Bravo.md')).toHaveLength(1);
+  });
+});
+
 describe('the algorithm settings', () => {
   it('should reject a non-contiguous segment under substring matching', () => {
     expect(openTargetsFor('Chrl')).toStrictEqual([]);
@@ -568,7 +597,8 @@ function createModal(): AliasQuickSwitcherModal {
   const modal = new AliasQuickSwitcherModal({
     app,
     labelIndex,
-    settings: castTo<SwitcherSettings>(settings)
+    settings: castTo<SwitcherSettings>(settings),
+    usageLevels
   });
   modal.onOpen();
   return modal;

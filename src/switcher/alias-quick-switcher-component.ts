@@ -5,6 +5,7 @@ import type { App } from 'obsidian';
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
 
 import type { LabelIndexComponent } from '../label-index/label-index-component.ts';
+import type { NoteUsageComponent } from '../note-usage/note-usage-component.ts';
 import type { PluginSettings } from '../settings/plugin-settings.ts';
 
 import { AliasQuickSwitcherModal } from './alias-quick-switcher-modal.ts';
@@ -18,6 +19,7 @@ interface AliasQuickSwitcherComponentConstructorParams {
   readonly app: App;
   readonly commandRegistrar: CommandRegistrar;
   readonly labelIndexComponent: LabelIndexComponent;
+  readonly noteUsageComponent: NoteUsageComponent;
   readonly pluginSettingsComponent: PluginSettingsComponentBase<PluginSettings>;
 }
 
@@ -33,6 +35,7 @@ export class AliasQuickSwitcherComponent extends ComponentEx {
   private readonly app: App;
   private readonly commandRegistrar: CommandRegistrar;
   private readonly labelIndexComponent: LabelIndexComponent;
+  private readonly noteUsageComponent: NoteUsageComponent;
   private readonly pluginSettingsComponent: PluginSettingsComponentBase<PluginSettings>;
 
   public constructor(params: AliasQuickSwitcherComponentConstructorParams) {
@@ -40,6 +43,7 @@ export class AliasQuickSwitcherComponent extends ComponentEx {
     this.app = params.app;
     this.commandRegistrar = params.commandRegistrar;
     this.labelIndexComponent = params.labelIndexComponent;
+    this.noteUsageComponent = params.noteUsageComponent;
     this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
@@ -62,7 +66,8 @@ export class AliasQuickSwitcherComponent extends ComponentEx {
     new AliasQuickSwitcherModal({
       app: this.app,
       labelIndex: this.labelIndexComponent.labelIndex,
-      settings: this.pluginSettingsComponent.settings
+      settings: this.pluginSettingsComponent.settings,
+      usageLevels: this.noteUsageComponent.getLevels()
     }).open();
   }
 }

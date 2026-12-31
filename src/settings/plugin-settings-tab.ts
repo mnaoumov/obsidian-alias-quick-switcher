@@ -128,6 +128,20 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
         }
       }),
       this.settingEx({
+        desc: createFragment((f) => {
+          f.appendText('Put the notes you open recently and often above notes whose names fit the query better. A note whose full name you type still comes first when no other note has that name. ');
+          f.appendText('Works with either ranking above.');
+          f.createEl('br');
+          f.appendText('Counting starts when you turn this on, and stays on this device. A note opened once counts for about a month.');
+        }),
+        name: 'Rank notes you use first',
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            this.bind({ propertyName: 'shouldRankUsedNotesFirst', valueComponent: toggle });
+          });
+        }
+      }),
+      this.settingEx({
         desc: 'How many recently-opened files rank above the rest when scores are otherwise tied. Zero turns the recency tiebreak off.',
         name: 'Recent files tiebreak',
         render: (setting) => {

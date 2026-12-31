@@ -66,6 +66,7 @@ export class AliasQuickSwitcherComponent extends ComponentEx {
     new AliasQuickSwitcherModal({
       app: this.app,
       labelIndex: this.labelIndexComponent.labelIndex,
+      openedPaths: this.noteUsageComponent.getOpenedPaths(),
       settings: this.pluginSettingsComponent.settings,
       usageLevels: this.noteUsageComponent.getLevels()
     }).open();

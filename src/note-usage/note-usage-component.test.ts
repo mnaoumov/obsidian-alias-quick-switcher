@@ -5,6 +5,7 @@ import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -25,6 +26,10 @@ beforeEach(() => {
   settings.shouldRankUsedNotesFirst = true;
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('NoteUsageComponent', () => {
   it('should count the files opened, and remember them for the next start', () => {
     createComponent();
@@ -38,12 +43,15 @@ describe('NoteUsageComponent', () => {
     expect(component.getLevels().size).toBe(0);
   });
 
-  it('should write nothing for a repeated opening', () => {
+  it('should remember a repeated opening for the next start', () => {
+    vi.useFakeTimers();
     createComponent();
-    openAlpha();
-    const saveSpy = vi.spyOn(app, 'saveLocalStorage');
-    openAlpha();
-    expect(saveSpy).not.toHaveBeenCalled();
+    openFile('Alpha.md');
+    vi.advanceTimersByTime(1);
+    openFile('Bravo.md');
+    vi.advanceTimersByTime(1);
+    openFile('Alpha.md');
+    expect(createComponent().getOpenedPaths()).toStrictEqual(['Alpha.md', 'Bravo.md']);
   });
 
   it('should record nothing while the setting is off', () => {
@@ -59,8 +67,10 @@ describe('NoteUsageComponent', () => {
     openAlpha();
     settings.shouldRankUsedNotesFirst = false;
     expect(component.getLevels().size).toBe(0);
+    expect(component.getOpenedPaths()).toStrictEqual([]);
     settings.shouldRankUsedNotesFirst = true;
     expect(component.getLevels().size).toBe(1);
+    expect(component.getOpenedPaths()).toStrictEqual(['Alpha.md']);
   });
 
   it('should follow a rename, and remember it for the next start', async () => {
@@ -89,5 +99,9 @@ function createComponent(): NoteUsageComponent {
 }
 
 function openAlpha(): void {
-  app.workspace.trigger('file-open', ensureNonNullable(app.vault.getFileByPath('Alpha.md')));
+  openFile('Alpha.md');
+}
+
+function openFile(path: string): void {
+  app.workspace.trigger('file-open', ensureNonNullable(app.vault.getFileByPath(path)));
 }

@@ -46,16 +46,43 @@ describe('NoteUsage', () => {
 
   it('should count switching back to a note within an hour once', () => {
     const usage = new NoteUsage(null);
-    expect(usage.recordOpening('Alpha.md', START)).toBe(true);
-    expect(usage.recordOpening('Alpha.md', START + HOUR - 1)).toBe(false);
-    expect(usage.recordOpening('Alpha.md', START + HOUR)).toBe(true);
+    usage.recordOpening('Alpha.md', START);
+    usage.recordOpening('Alpha.md', START + HOUR - 1);
+    expect(usage.getLevels(START + HOUR).get('Alpha.md')).toBeCloseTo(0);
+    usage.recordOpening('Alpha.md', START + HOUR);
+    expect(usage.getLevels(START + HOUR).get('Alpha.md')).toBe(1);
+  });
+
+  it('should list the files by their last opening, one too soon to count included, and remember it', () => {
+    const usage = new NoteUsage(null);
+    const now = START + 2;
+    usage.recordOpening('Alpha.md', START);
+    usage.recordOpening('Bravo.md', START + 1);
+    expect(usage.getOpenedPaths(now)).toStrictEqual(['Bravo.md', 'Alpha.md']);
+    usage.recordOpening('Alpha.md', now);
+    expect(usage.getOpenedPaths(now)).toStrictEqual(['Alpha.md', 'Bravo.md']);
+    expect(new NoteUsage(structuredClone(usage.toRecords(now))).getOpenedPaths(now)).toStrictEqual(['Alpha.md', 'Bravo.md']);
+  });
+
+  it('should list no file that no longer counts as used', () => {
+    const usage = new NoteUsage(null);
+    usage.recordOpening('Old.md', START);
+    usage.recordOpening('Alpha.md', START + 40 * DAY);
+    expect(usage.getOpenedPaths(START + 40 * DAY)).toStrictEqual(['Alpha.md']);
+  });
+
+  it('should not keep a file stamped by a clock running ahead first', () => {
+    const usage = new NoteUsage(null);
+    usage.recordOpening('Ahead.md', START + 2 * DAY);
+    usage.recordOpening('Alpha.md', START);
+    expect(usage.getOpenedPaths(START)).toStrictEqual(['Alpha.md', 'Ahead.md']);
   });
 
   it('should forget what a clock running ahead recorded once the clock is right, and count anew', () => {
     const usage = new NoteUsage(null);
     usage.recordOpening('Alpha.md', START + 365 * DAY);
     expect(usage.getLevels(START).has('Alpha.md')).toBe(false);
-    expect(usage.recordOpening('Alpha.md', START)).toBe(true);
+    usage.recordOpening('Alpha.md', START);
     expect(usage.getLevels(START).get('Alpha.md')).toBe(0);
   });
 
@@ -101,7 +128,7 @@ describe('NoteUsage', () => {
 
   it.each([
     ['not a list', { path: 'Alpha.md' }],
-    ['a list of something else', ['Alpha.md', null, {}, { openedAt: START }, { openedAt: START, path: 'Alpha.md' }, { openedAt: 'x', path: 'Alpha.md', score: 1 }]]
+    ['a list of something else', ['Alpha.md', null, {}, { openedAt: START }, { openedAt: START, path: 'Alpha.md' }, { openedAt: 'x', path: 'Alpha.md', score: 1 }, { openedAt: START, path: 'Alpha.md', repeatedAt: 'x', score: 1 }]]
   ])('should start empty from %s', (_name, stored) => {
     expect(new NoteUsage(stored).getLevels(START)).toStrictEqual(new Map());
   });

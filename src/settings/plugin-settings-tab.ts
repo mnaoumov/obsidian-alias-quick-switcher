@@ -168,7 +168,8 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
       this.settingEx({
         desc: createFragment((f) => {
           f.appendText('Put the notes you open recently and often above notes whose names fit the query better. A note whose full name you type still comes first when no other note has that name. ');
-          f.appendText('Works with either ranking above.');
+          f.appendText('Works with either ranking above. ');
+          f.appendText('With nothing typed, the notes you opened last are listed before the files Obsidian counts as recent, which include every file a sync or a script creates.');
           f.createEl('br');
           f.appendText('Counting starts when you turn this on, and stays on this device. A note opened once counts for about a month.');
         }),

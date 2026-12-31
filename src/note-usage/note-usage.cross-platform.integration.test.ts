@@ -10,7 +10,8 @@ import {
 
 /*
  * The `shouldRankUsedNotesFirst` setting, end to end against a real Obsidian: opening a note, through Obsidian's own
- * `file-open` event, puts it above a note whose name fits the query better, and a name typed in full still wins.
+ * `file-open` event, puts it above a note whose name fits the query better, and a name typed in full still wins. With
+ * nothing typed, the note opened before the current one comes above a file that was only created.
  *
  * Cross-platform: the manifest declares `isDesktopOnly: false`. Split across calls because one
  * `evalInObsidian` is one `execute/sync`, which the transport caps at ~30s.
@@ -28,11 +29,12 @@ const WAIT_TIMEOUT_IN_MILLISECONDS = 60_000;
 const STAMP_RANGE = 1000;
 
 describe('The setting that ranks used notes first', () => {
-  it('puts an opened note above a better match, except a name typed in full', async () => {
+  it('puts an opened note above a better match and a created file, but not above a name typed in full', async () => {
     const stamp = `${String(Date.now())}${String(Math.floor(Math.random() * STAMP_RANGE))}`;
     const oldNote = `Kilo${stamp}Old`;
     const usedNote = `Lima Kilo${stamp}Old`;
     const otherNote = `Mike${stamp}`;
+    const createdNote = `November${stamp}`;
     const partialQuery = `Kilo${stamp}`;
 
     await evalInObsidian({
@@ -44,7 +46,7 @@ describe('The setting that ranks used notes first', () => {
       input: { oldNote, otherNote, usedNote }
     });
 
-    async function readFirstRow(query: string): Promise<string> {
+    async function readFirstRow(query: string, expectedNotes: readonly string[] = [oldNote, usedNote]): Promise<string> {
       await pollInObsidian({
         input: { modalSelector: MODAL_SELECTOR },
         poll({ modalSelector }): boolean {
@@ -85,10 +87,10 @@ describe('The setting that ranks used notes first', () => {
       });
 
       await pollInObsidian({
-        input: { oldNote, suggestionSelector: SUGGESTION_SELECTOR, usedNote },
-        poll({ oldNote: old, suggestionSelector, usedNote: used }): boolean {
+        input: { expectedNotes, suggestionSelector: SUGGESTION_SELECTOR },
+        poll({ expectedNotes: expected, suggestionSelector }): boolean {
           const rows = [...document.querySelectorAll(suggestionSelector)];
-          return rows.some((el) => el.textContent === old) && rows.some((el) => el.textContent === used);
+          return expected.every((note) => rows.some((el) => el.textContent === note));
         },
         timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS,
         timeoutMessage: 'both notes were never offered together',
@@ -193,11 +195,24 @@ describe('The setting that ranks used notes first', () => {
     await openNote(usedNote);
     const firstRowWhileOn = await readFirstRow(partialQuery);
     const firstRowForFullName = await readFirstRow(oldNote);
+
+    // What a sync or a script does: the file is created, never opened, and Obsidian puts it at the top of its list.
+    await evalInObsidian({
+      async callback({ app, createdNote: created }): Promise<void> {
+        await app.vault.create(`${created}.md`, 'body');
+      },
+      input: { createdNote }
+    });
+    const firstEmptyRowWhileOn = await readFirstRow('', [createdNote, otherNote]);
     // Left as it was found, because these suites share one Obsidian and one settings file.
     await setRankUsedNotesFirst(false);
+    const firstEmptyRowWhileOff = await readFirstRow('', [createdNote, otherNote]);
 
     expect(firstRowWhileOff).toBe(oldNote);
     expect(firstRowWhileOn).toBe(usedNote);
     expect(firstRowForFullName).toBe(oldNote);
+    // `usedNote` is the note open now, so the first row is the one open before it.
+    expect(firstEmptyRowWhileOn).toBe(otherNote);
+    expect(firstEmptyRowWhileOff).toBe(createdNote);
   }, TEST_TIMEOUT_IN_MILLISECONDS);
 });

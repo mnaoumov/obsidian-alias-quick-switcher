@@ -82,6 +82,23 @@ interface CheckTermParams {
 }
 
 /**
+ * Whether two terms name the same property: by the WHOLE name, case-insensitively, quoted or not. Stricter than
+ * matching a term against a note, where part of a name is enough, because half a name typed on the way to another
+ * property names nothing yet. A `/regex/` names every property it finds.
+ *
+ * @param left - One term's key.
+ * @param right - The other's.
+ * @returns Whether they name the same property.
+ */
+export function checkIsSameProperty(left: TextPattern, right: TextPattern): boolean {
+  if (left.kind === TextPatternKind.Regex) {
+    return right.kind === TextPatternKind.Regex ? left.regex.source === right.regex.source : checkPattern(left, right.text, true);
+  }
+
+  return right.kind === TextPatternKind.Regex ? checkPattern(right, left.text, true) : left.text.toLowerCase() === right.text.toLowerCase();
+}
+
+/**
  * Whether a note satisfies every group of a query.
  *
  * @param params - What to test.

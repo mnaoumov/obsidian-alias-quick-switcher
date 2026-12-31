@@ -41,6 +41,11 @@ interface SelectResult {
   readonly suggest: PropertyLinkSuggest;
 }
 
+interface TriggerHolder {
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The test installs the method the mock lacks.
+  trigger: (editor: Editor, file: TFile, shouldOpen: boolean) => void;
+}
+
 /**
  * A one-line editor over a string, which is all the suggester reads and writes.
  */
@@ -63,11 +68,13 @@ class LineEditor {
 }
 
 let app: AppOriginal;
+let defaultFilters: string[];
 let onSessionStart: Mock<() => void>;
 
 beforeEach(async () => {
   const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
   app = AppMock.createConfigured__({ files: VAULT_FILES }).asOriginalType__();
+  defaultFilters = [];
   onSessionStart = vi.fn<() => void>();
 });
 
@@ -146,6 +153,57 @@ describe('getSuggestions', () => {
   });
 });
 
+describe('the default filters', () => {
+  beforeEach(() => {
+    defaultFilters = ['-[isoCode:ukl]'];
+  });
+
+  it('should count the notes they hide in a last row', () => {
+    const rows = createSuggest().getSuggestions(contextFor('-[location] Language'));
+    expect(rows.map((row) => 'file' in row ? row.file.basename : row)).toStrictEqual(['English', 'Ukrainian', { hiddenCount: 1 }]);
+  });
+
+  it('should be off for a term that names their property', () => {
+    expect(createSuggest().getSuggestions(contextFor('[isoCode:ukl]'))).toStrictEqual([
+      { file: expect.objectContaining({ basename: 'Ukrainian Sign' }) as unknown }
+    ]);
+  });
+
+  it('should render the count row', () => {
+    const el = createDiv();
+    createSuggest().renderSuggestion({ hiddenCount: 2 }, el);
+    expect(el.querySelector('.suggestion-title')?.textContent).toBe('2 hidden by default filters');
+    expect(el.querySelector('.suggestion-note')?.textContent).toBe('Pick this row to show them');
+  });
+
+  it('should show the hidden notes on a pick, for the rest of the session, and read the setting afresh for the next', () => {
+    const suggest = createSuggest();
+    const query = '-[location] sign';
+    const editor = new LineEditor(`[[${query}`);
+    const file = ensureNonNullable(app.vault.getFileByPath('Daily.md'));
+    const context = castTo<EditorSuggestContext>({ editor, file, query });
+    const triggerMock = vi.fn();
+    castTo<TriggerHolder>(suggest).trigger = triggerMock;
+    suggest.context = context;
+    expect(suggest.getSuggestions(context)).toStrictEqual([{ hiddenCount: 1 }]);
+
+    suggest.selectSuggestion({ hiddenCount: 1 });
+
+    expect(triggerMock).toHaveBeenCalledWith(editor, file, true);
+    expect(editor.text).toBe(`[[${query}`);
+    expect(suggest.getSuggestions(context)).toHaveLength(1);
+    expect(suggest.getSuggestions(context)[0]).toHaveProperty('file');
+
+    suggest.context = null;
+    suggest.onTrigger({ ch: 5, line: 0 }, castTo<Editor>(new LineEditor('[[[is')));
+    expect(suggest.getSuggestions(context)).toStrictEqual([{ hiddenCount: 1 }]);
+
+    defaultFilters = [];
+    suggest.onTrigger({ ch: 5, line: 0 }, castTo<Editor>(new LineEditor('[[[is')));
+    expect(suggest.getSuggestions(context)[0]).toHaveProperty('file');
+  });
+});
+
 describe('renderSuggestion', () => {
   it('should render a note by its name over its path', () => {
     const el = createDiv();
@@ -201,6 +259,7 @@ function contextFor(query: string): EditorSuggestContext {
 function createSuggest(): PropertyLinkSuggest {
   return new PropertyLinkSuggest({
     app,
+    getDefaultFilters: () => defaultFilters,
     labelIndex: new LabelIndex({ app, folderNoteConfig: resolveFolderNoteConfig({ app }), titlePropertyNames: [] }),
     onSessionStart
   });

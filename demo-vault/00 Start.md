@@ -20,3 +20,8 @@ This plugin requires `Advanced Metadata Cache`: it loads nothing until that plug
 
 - [01 Matching](<./01 Matching.md>)
 - [02 Settings](<./02 Settings.md>)
+- [03 Algorithms](<./03 Algorithms.md>)
+- [04 Extra names](<./04 Extra names.md>)
+- [05 Properties](<./05 Properties.md>)
+- [06 Link texts](<./06 Link texts.md>)
+- [07 Default filters](<./07 Default filters.md>)

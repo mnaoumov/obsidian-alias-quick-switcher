@@ -4,6 +4,7 @@ import type { PluginEventSource } from '@mnaoumov/obsidian-lib/plugin/plugin-eve
 import { PluginSettingsComponentBase } from '@mnaoumov/obsidian-lib/components/plugin-settings-component';
 import { pathsValidator } from '@mnaoumov/obsidian-lib/path-settings';
 
+import { validateDefaultFilters } from '../property-query/default-filters.ts';
 import { PluginSettings } from './plugin-settings.ts';
 
 interface PluginSettingsComponentConstructorParams {
@@ -43,6 +44,7 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
   protected override registerValidators(): void {
     super.registerValidators();
     this.registerValidator('recentFilesBoostCount', (value): null | string => value < 0 ? 'The recency tiebreak cannot be negative' : null);
+    this.registerValidator('defaultFilters', validateDefaultFilters);
     // An entry that is not a valid pattern does not throw when assigned — the whole list silently falls back to its
     // default pattern — so this validator is the only thing that tells the user their pattern is broken.
     this.registerValidator('excludedPathPatterns', pathsValidator);

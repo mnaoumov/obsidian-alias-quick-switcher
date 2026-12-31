@@ -130,7 +130,8 @@ export class Plugin extends PluginBase {
     this.addChild(
       new PropertyLinkSuggestComponent({
         app: this.app,
-        labelIndexComponent
+        labelIndexComponent,
+        pluginSettingsComponent
       })
     );
 

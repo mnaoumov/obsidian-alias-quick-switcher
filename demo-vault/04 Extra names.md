@@ -46,6 +46,12 @@ Hover a marker on the desktop, or touch and hold it for a second on a phone, and
 
 That distinction is the only thing separating a property from an alias. Everything else about the match is identical: `Alpha/Delta/India` ranks where `Alpha/Delta/Echo` ranks, and under the default `Tiered` ranking both still sit below a result matched by real names alone. Type `Alpha/Bravo/Charlie` and watch the plain path row keep its place.
 
+## Names built from name parts
+
+A note about a person can keep the first name and the last name in properties of their own, `firstName: Romeo` and `lastName: Quebec`. The same module joins them into names by its **Name patterns** setting, one pattern per line: with `lastName, firstName` and `firstName, lastName` there, the note is found by `Quebec Romeo` and by `Romeo Quebec`, though neither is written in it.
+
+Such a name ranks as an alias does. Its marker is the text glyph again, and the tooltip says `Name from properties`.
+
 ## Turn it back off
 
 ```code-button

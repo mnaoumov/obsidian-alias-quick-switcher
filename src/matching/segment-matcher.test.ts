@@ -46,7 +46,8 @@ describe('checkIsAliasLike', () => {
     [REAL_NAME_LABEL_SOURCE, false],
     [ALIAS_LABEL_SOURCE, true],
     [LINK_TEXT_LABEL_SOURCE, true],
-    [{ kind: LabelSourceKind.Property, propertyName: 'title' } as const, true]
+    [{ kind: LabelSourceKind.Property, propertyName: 'title' } as const, true],
+    [{ kind: LabelSourceKind.Title } as const, true]
   ])('should answer %o with %s', (source, expected) => {
     expect(checkIsAliasLike(source)).toBe(expected);
   });

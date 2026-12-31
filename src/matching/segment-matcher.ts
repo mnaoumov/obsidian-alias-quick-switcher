@@ -75,7 +75,14 @@ export enum LabelSourceKind {
   /**
    * The real name of the file or folder at the position.
    */
-  RealName = 'RealName'
+  RealName = 'RealName',
+
+  /**
+   * A title `Advanced Metadata Cache` answers that is no value of a configured title property: a name it builds
+   * from the note's name parts, such as `lastName` and `firstName`, or one read from a property the note itself
+   * lists. It ranks as an alias does.
+   */
+  Title = 'Title'
 }
 
 /**
@@ -166,7 +173,7 @@ export interface Label {
 /**
  * Where one label came from.
  */
-export type LabelSource = AliasLabelSource | LinkTextLabelSource | PropertyLabelSource | RealNameLabelSource;
+export type LabelSource = AliasLabelSource | LinkTextLabelSource | PropertyLabelSource | RealNameLabelSource | TitleLabelSource;
 
 /**
  * One way the end of the query stands unbroken in a name the leaf was given.
@@ -341,6 +348,13 @@ export interface RealNameLabelSource {
 }
 
 /**
+ * A label that is a title with no configured property to name. See {@link LabelSourceKind.Title}.
+ */
+export interface TitleLabelSource {
+  readonly kind: LabelSourceKind.Title;
+}
+
+/**
  * The source of a label that is an alias. Shared rather than built per label: the index names every file
  * and folder in the vault, and a payload-free source has nothing to distinguish two instances by.
  */
@@ -355,6 +369,11 @@ export const LINK_TEXT_LABEL_SOURCE: LinkTextLabelSource = { kind: LabelSourceKi
  * The source of a label that is a real name. Shared for the same reason as {@link ALIAS_LABEL_SOURCE}.
  */
 export const REAL_NAME_LABEL_SOURCE: RealNameLabelSource = { kind: LabelSourceKind.RealName };
+
+/**
+ * The source of a label that is a title. Shared for the same reason as {@link ALIAS_LABEL_SOURCE}.
+ */
+export const TITLE_LABEL_SOURCE: TitleLabelSource = { kind: LabelSourceKind.Title };
 
 /**
  * How many members {@link LeafKind} has, used to pack it into a state key.

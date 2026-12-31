@@ -30,7 +30,8 @@ import {
   ALIAS_LABEL_SOURCE,
   LabelSourceKind,
   LINK_TEXT_LABEL_SOURCE,
-  REAL_NAME_LABEL_SOURCE
+  REAL_NAME_LABEL_SOURCE,
+  TITLE_LABEL_SOURCE
 } from '../matching/segment-matcher.ts';
 
 /**
@@ -62,6 +63,28 @@ export interface LabelIndexConstructorParams {
 export type LinkTextsReader = (file: TFile) => null | readonly string[];
 
 /**
+ * Reads every title of a file: the values of the title properties, and the names built from its name parts.
+ */
+export type TitlesReader = (file: TFile) => readonly string[];
+
+/**
+ * What is remembered about one file.
+ */
+interface FileLabelsEntry {
+  readonly labels: readonly Label[];
+
+  /**
+   * The titles the labels were built with.
+   */
+  readonly titles: readonly string[];
+
+  /**
+   * The index's titles revision at which the file was last known to have these titles.
+   */
+  readonly titlesRevision: number;
+}
+
+/**
  * Answers what a file or folder is called, counting aliases.
  *
  * Every method is O(1) after the first call for a given path, which is the whole point — see the file
@@ -69,11 +92,13 @@ export type LinkTextsReader = (file: TFile) => null | readonly string[];
  */
 export class LabelIndex {
   private readonly app: App;
-  private readonly fileLabels = new Map<string, readonly Label[]>();
+  private readonly fileLabels = new Map<string, FileLabelsEntry>();
   private readonly folderLabels = new Map<string, readonly Label[]>();
   private folderNoteConfig: FolderNoteConfig;
   private linkTextsReader: LinkTextsReader | null = null;
   private titlePropertyNames: readonly string[];
+  private titlesReader: null | TitlesReader = null;
+  private titlesRevision = 0;
 
   public constructor(params: LabelIndexConstructorParams) {
     this.app = params.app;
@@ -99,12 +124,15 @@ export class LabelIndex {
   public getFileLabels(file: TFile): readonly Label[] {
     const memoized = this.fileLabels.get(file.path);
 
-    if (memoized) {
-      return memoized;
+    if (memoized?.titlesRevision === this.titlesRevision) {
+      return memoized.labels;
     }
 
-    const labels = deduplicateLabels([{ source: REAL_NAME_LABEL_SOURCE, text: file.basename }, ...this.readNonRealNameLabels(file)]);
-    this.fileLabels.set(file.path, labels);
+    const titles = this.readTitles(file);
+    const labels = memoized && checkAreSameTexts(memoized.titles, titles)
+      ? memoized.labels
+      : deduplicateLabels([{ source: REAL_NAME_LABEL_SOURCE, text: file.basename }, ...this.readNonRealNameLabels(file, titles)]);
+    this.fileLabels.set(file.path, { labels, titles, titlesRevision: this.titlesRevision });
     return labels;
   }
 
@@ -126,7 +154,7 @@ export class LabelIndex {
     const folderNote = resolveFolderNote({ app: this.app, config: this.folderNoteConfig, folder });
     const labels = deduplicateLabels([
       { source: REAL_NAME_LABEL_SOURCE, text: folder.name },
-      ...(folderNote ? this.readNonRealNameLabels(folderNote) : [])
+      ...(folderNote ? this.readNonRealNameLabels(folderNote, this.readTitles(folderNote)) : [])
     ]);
     this.folderLabels.set(folder.path, labels);
     return labels;
@@ -229,10 +257,7 @@ export class LabelIndex {
    * @param titlePropertyNames - The new property names, in configured order.
    */
   public setTitlePropertyNames(titlePropertyNames: readonly string[]): void {
-    if (
-      titlePropertyNames.length === this.titlePropertyNames.length
-      && titlePropertyNames.every((titlePropertyName, index) => titlePropertyName === this.titlePropertyNames[index])
-    ) {
+    if (checkAreSameTexts(titlePropertyNames, this.titlePropertyNames)) {
       return;
     }
 
@@ -241,18 +266,37 @@ export class LabelIndex {
   }
 
   /**
+   * Sets where titles are read from, and has each remembered file's titles compared once before its answer is used
+   * again.
+   *
+   * The patterns that names are built by are the provider's settings, and it neither publishes them nor says when they
+   * change, so the titles themselves are compared: one memoized read per file and switcher session, instead of building
+   * every label again.
+   *
+   * @param titlesReader - The reader, or `null` to read no titles.
+   */
+  public setTitlesReader(titlesReader: null | TitlesReader): void {
+    this.titlesReader = titlesReader;
+    this.titlesRevision++;
+    this.folderLabels.clear();
+  }
+
+  /**
    * Reads every name a file answers to BESIDES its real one, each stamped with where it came from.
    *
    * Aliases and titles rank and render identically — that is {@link checkIsAliasLike}'s job — and are kept
    * apart here for one reason only: the row's flair says WHICH of them matched, and a title marked as an
    * alias tells the user something untrue about their own vault. Link texts come last, because they rank last,
-   * and the caller's deduplication drops any that only repeat a name declared above them.
+   * and the caller's deduplication drops any that only repeat a name declared above them. It drops the titles that a
+   * title property already gave in the same way, so what is left of them has no configured property to name.
    *
    * @param file - The file to read. Not necessarily a note: an attachment has no frontmatter, and link texts are
    *   often the only other name it has.
-   * @returns Its aliases, then the values of each title property in configured order, then its link texts.
+   * @param titles - Its titles, from the titles reader.
+   * @returns Its aliases, then the values of each title property in configured order, then its other titles, then its
+   *   link texts.
    */
-  private readNonRealNameLabels(file: TFile): Label[] {
+  private readNonRealNameLabels(file: TFile, titles: readonly string[]): Label[] {
     const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     const labels: Label[] = (parseFrontMatterAliases(frontmatter) ?? []).map((alias) => ({ source: ALIAS_LABEL_SOURCE, text: alias }));
 
@@ -268,12 +312,24 @@ export class LabelIndex {
       }
     }
 
+    for (const title of titles) {
+      labels.push({ source: TITLE_LABEL_SOURCE, text: title });
+    }
+
     for (const linkText of this.linkTextsReader?.(file) ?? []) {
       labels.push({ source: LINK_TEXT_LABEL_SOURCE, text: linkText });
     }
 
     return labels;
   }
+
+  private readTitles(file: TFile): readonly string[] {
+    return this.titlesReader?.(file) ?? [];
+  }
+}
+
+function checkAreSameTexts(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((text, index) => text === right[index]);
 }
 
 /**

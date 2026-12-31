@@ -88,6 +88,11 @@ let titlePropertyNames: string[];
 let linkTextsByPath: Map<string, string[]>;
 
 /**
+ * The titles `Advanced Metadata Cache` would answer with, by path.
+ */
+let titlesByPath: Map<string, string[]>;
+
+/**
  * How much each file is used, by path. Empty is what the modal gets while `Rank notes you use first` is off.
  */
 let usageLevels: Map<string, number>;
@@ -108,6 +113,7 @@ beforeEach(async () => {
   settings = new PluginSettings();
   titlePropertyNames = [];
   linkTextsByPath = new Map();
+  titlesByPath = new Map();
   usageLevels = new Map();
   openedPaths = [];
 });
@@ -353,6 +359,14 @@ describe('renderSuggestion', () => {
       expect(el.querySelector('.suggestion-title')?.textContent).toBe('Foxtrot');
       expect(el.querySelector('.suggestion-note')?.textContent).toBe('Alpha/Bravo/Charlie');
     });
+  });
+
+  it('should find a note by a name built from its properties, and say so', () => {
+    titlesByPath.set('Alpha/Bravo/Charlie.md', ['Quebec Romeo', 'Romeo Quebec']);
+    const el = renderFirst('Romeo Quebec');
+    expect(flairLabelsOf('Romeo Quebec')).toStrictEqual(['Name from properties']);
+    expect(el.querySelector('.suggestion-title')?.textContent).toBe('Romeo Quebec');
+    expect(el.querySelector('.suggestion-note')?.textContent).toBe('Alpha/Bravo/Charlie');
   });
 
   describe('a row reached by a link text', () => {
@@ -806,6 +820,8 @@ function createModal(): AliasQuickSwitcherModal {
     folderNoteConfig: resolveFolderNoteConfig({ app }),
     titlePropertyNames
   });
+
+  labelIndex.setTitlesReader((file) => titlesByPath.get(file.path) ?? []);
 
   if (linkTextsByPath.size > 0) {
     labelIndex.setLinkTextsReader((file) => linkTextsByPath.get(file.path) ?? []);

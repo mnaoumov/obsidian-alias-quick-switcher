@@ -56,7 +56,7 @@ More: [Matching](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/match
 
 ### Titles and link texts
 
-Turn on the Titles module of `Advanced Metadata Cache` and a `title` property becomes another name a note answers to, ranked like an alias. A note is also found by the text of the links pointing at it, such as `[[Bravo|Alpha]]`, ranked below aliases and titles. Each row carries Obsidian's own property icons, so you can tell which kind of name matched.
+Turn on the Titles module of `Advanced Metadata Cache` and a `title` property becomes another name a note answers to, ranked like an alias, and so do the names it builds from parts such as `lastName` and `firstName`. A note is also found by the text of the links pointing at it, such as `[[Bravo|Alpha]]`, ranked below aliases and titles. Each row carries Obsidian's own property icons, so you can tell which kind of name matched.
 
 <!-- markdownlint-disable MD033 -->
 

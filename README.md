@@ -74,7 +74,7 @@ More: [Properties](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/pro
 
 ### Ranking and refining
 
-By default a match made of real names ranks above one that needed an alias, so the switcher never reorders the results you already get; turn on `Rank notes you use first` to put the notes you open recently and often above old ones that fit the query better. A word starting with `-` leaves out the notes it appears in, and emoji in names are skipped while your query has none. The `Add alias...` command adds an alias to the open note.
+By default a match made of real names ranks above one that needed an alias, so the switcher never reorders the results you already get; turn on `Rank notes you use first` to put the notes you open recently and often above old ones that fit the query better, and to start the empty switcher with the notes you opened last. A word starting with `-` leaves out the notes it appears in, and emoji in names are skipped while your query has none. The `Add alias...` command adds an alias to the open note.
 
 More: [Matching](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/matching/), [Algorithms](https://mnaoumov.dev/obsidian-alias-quick-switcher/guides/algorithms/)
 

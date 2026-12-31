@@ -85,6 +85,15 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'report');
 
 A note opened once counts for about a month. It is lifted only when what you typed stands unbroken in its name, an alias or a title, so a match on its folder alone, on a link text or on scattered letters changes nothing. A folder is lifted by the use of its folder note.
 
+The setting also changes the list you see before you type. Obsidian keeps one list of recent files, and every file created in the vault goes to its top, so after a sync or a script it shows files you never opened. With the setting on, the notes you opened come first, the last opened at the top, and Obsidian's list follows. The note you are in is not one of them, so the first row is the one you were in before, and Enter takes you back to it. Open [Report](<./Reference/Report.md>), come back here and look:
+
+```code-button
+---
+caption: Search nothing
+---
+require('/demoSetup.ts').openSwitcherWithQuery(app, '');
+```
+
 ```code-button
 ---
 caption: Rank by the names alone

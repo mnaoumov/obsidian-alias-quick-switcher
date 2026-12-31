@@ -22,6 +22,12 @@ export interface NoteUsageRecord {
   readonly path: string;
 
   /**
+   * When the file was last opened again too soon after {@link openedAt} to be counted, in milliseconds since the epoch.
+   * Absent when it was not.
+   */
+  readonly repeatedAt?: number;
+
+  /**
    * The decayed number of openings, as of {@link openedAt}.
    */
   readonly score: number;
@@ -89,21 +95,34 @@ export class NoteUsage {
   }
 
   /**
-   * Counts one opening.
+   * Lists the files that still count as used by when each was last opened, a repeated opening included.
+   *
+   * @param now - The current time, in milliseconds since the epoch.
+   * @returns The paths, last opened first.
+   */
+  public getOpenedPaths(now: number): string[] {
+    const levels = this.getLevels(now);
+    return [...this.records.values()]
+      .filter(({ path }) => levels.has(path))
+      .sort((left, right) => computeTimeSinceOpened(left, now) - computeTimeSinceOpened(right, now))
+      .map(({ path }) => path);
+  }
+
+  /**
+   * Records one opening. It adds to the file's use unless the previous counted one was too close.
    *
    * @param path - The opened file's path.
    * @param now - The current time, in milliseconds since the epoch.
-   * @returns Whether it was counted, `false` when the previous one was too close.
    */
-  public recordOpening(path: string, now: number): boolean {
+  public recordOpening(path: string, now: number): void {
     const record = this.records.get(path);
 
     if (record && Math.abs(now - record.openedAt) < REPEAT_INTERVAL_IN_MILLISECONDS) {
-      return false;
+      this.records.set(path, { ...record, repeatedAt: now });
+      return;
     }
 
     this.records.set(path, { openedAt: now, path, score: (record ? computeScore(record, now) : 0) + 1 });
-    return true;
   }
 
   /**
@@ -144,6 +163,7 @@ function checkIsNoteUsageRecord(value: unknown): value is NoteUsageRecord {
   return typeof value === 'object' && value !== null
     && 'openedAt' in value && typeof value.openedAt === 'number'
     && 'path' in value && typeof value.path === 'string'
+    && (!('repeatedAt' in value) || typeof value.repeatedAt === 'number')
     && 'score' in value && typeof value.score === 'number';
 }
 
@@ -152,4 +172,9 @@ function computeScore(record: NoteUsageRecord, now: number): number {
   // stays at full weight until that time comes.
   const age = Math.abs(now - record.openedAt);
   return record.score * Math.exp(-Math.LN2 * age / HALF_LIFE_IN_MILLISECONDS);
+}
+
+function computeTimeSinceOpened(record: NoteUsageRecord, now: number): number {
+  // The distance again, so a record from the future does not stay first until its time comes.
+  return Math.abs(now - (record.repeatedAt ?? record.openedAt));
 }

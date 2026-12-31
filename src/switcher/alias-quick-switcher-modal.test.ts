@@ -92,6 +92,11 @@ let linkTextsByPath: Map<string, string[]>;
  */
 let usageLevels: Map<string, number>;
 
+/**
+ * The files the user opened, last opened first. Empty is what the modal gets while that setting is off.
+ */
+let openedPaths: string[];
+
 beforeEach(async () => {
   vi.restoreAllMocks();
   const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
@@ -104,6 +109,7 @@ beforeEach(async () => {
   titlePropertyNames = [];
   linkTextsByPath = new Map();
   usageLevels = new Map();
+  openedPaths = [];
 });
 
 describe('the nine query forms measured against the built-in switcher', () => {
@@ -220,6 +226,32 @@ describe('the empty query', () => {
       'Alpha/Bravo/Charlie.md'
     ];
     expect(openTargetsFor('')).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Archive/Old Note.md']);
+  });
+});
+
+describe('the empty query while the opened files are recorded', () => {
+  beforeEach(() => {
+    openedPaths = ['Archive/Old Note.md', 'Alpha/Hotel/India.md'];
+    castTo<RecentFileTrackerMock>(app).workspace.recentFileTracker.lastOpenFiles = ['Alpha/Bravo/Charlie.md', 'Alpha/Hotel/India.md'];
+  });
+
+  it('should list the opened files first, then the rest of the recent list', () => {
+    expect(openTargetsFor('')).toStrictEqual(['Archive/Old Note.md', 'Alpha/Hotel/India.md', 'Alpha/Bravo/Charlie.md']);
+  });
+
+  it('should start with the file opened before the one open now', () => {
+    vi.spyOn(app.workspace, 'getActiveFile').mockReturnValue(app.vault.getFileByPath('Archive/Old Note.md'));
+    expect(openTargetsFor('')).toStrictEqual(['Alpha/Hotel/India.md', 'Alpha/Bravo/Charlie.md']);
+  });
+
+  it('should skip an opened path that is no longer offered', () => {
+    openedPaths = ['Deleted.md', 'Archive/Old Note.md'];
+    settings.excludedPathPatterns = ['Archive'];
+    expect(openTargetsFor('')).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Alpha/Hotel/India.md']);
+  });
+
+  it('should drop an opened file by an excluded word', () => {
+    expect(openTargetsFor('-archive')).toStrictEqual(['Alpha/Hotel/India.md', 'Alpha/Bravo/Charlie.md']);
   });
 });
 
@@ -701,6 +733,7 @@ function createModal(): AliasQuickSwitcherModal {
   const modal = new AliasQuickSwitcherModal({
     app,
     labelIndex,
+    openedPaths,
     settings: castTo<SwitcherSettings>(settings),
     usageLevels
   });

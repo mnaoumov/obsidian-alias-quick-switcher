@@ -164,6 +164,12 @@ export interface SwitcherSettings {
 interface AliasQuickSwitcherModalConstructorParams {
   readonly app: App;
   readonly labelIndex: LabelIndex;
+
+  /**
+   * The files the user opened, last opened first. Empty while the `Rank notes you use first` setting is off.
+   */
+  readonly openedPaths: readonly string[];
+
   readonly settings: SwitcherSettings;
 
   /**
@@ -300,6 +306,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   private excludedPaths = new PathSettings();
   private readonly labelIndex: LabelIndex;
   private readonly lastOpenFileIndexMap = new Map<string, number>();
+  private readonly openedPaths: readonly string[];
   private readonly propertyFilterContext: PropertyFilterContext;
 
   /**
@@ -320,6 +327,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   public constructor(params: AliasQuickSwitcherModalConstructorParams) {
     super(params.app);
     this.labelIndex = params.labelIndex;
+    this.openedPaths = params.openedPaths;
     this.propertyFilterContext = createPropertyFilterContext(params.app, params.labelIndex);
     this.settings = params.settings;
     this.usageLevels = params.usageLevels;
@@ -558,6 +566,10 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   /**
    * The recently-opened list an empty path query shows, less what the excluded words drop.
    *
+   * Obsidian's own list, with the files the user really opened before it while the setting that records them is on:
+   * Obsidian also puts every file created in the vault at its top. The file open now is left out of those, because
+   * Obsidian lists a file only once the user leaves it, and that is what makes Enter on an empty query go back.
+   *
    * @param candidates - The candidates the excluded words left.
    * @param checkIsListed - Whether a recent note is listed.
    * @returns The recent rows, most recent first.
@@ -566,10 +578,12 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     const suggestions: Suggestion[] = [];
     const candidatesByPath = candidates === this.candidates ? this.candidatesByPath : new Map(candidates.map((candidate) => [candidate.path, candidate]));
     const seenPaths = new Set<string>();
+    const activePath = this.app.workspace.getActiveFile()?.path;
+    const openedPaths = this.openedPaths.filter((path) => path !== activePath);
 
     // A map rather than a scan per recent path: the candidate list is the whole vault, and the recent list
     // is walked on every open. The base class caps what is rendered, so nothing is capped here.
-    for (const path of this.app.workspace.recentFileTracker.lastOpenFiles) {
+    for (const path of [...openedPaths, ...this.app.workspace.recentFileTracker.lastOpenFiles]) {
       const candidate = candidatesByPath.get(path);
 
       if (!candidate || seenPaths.has(path)) {

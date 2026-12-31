@@ -51,6 +51,15 @@ export class NoteUsageComponent extends ComponentEx {
     return this.pluginSettingsComponent.settings.shouldRankUsedNotesFirst ? this.noteUsage.getLevels(Date.now()) : new Map();
   }
 
+  /**
+   * Reads which files the user opened, for the list an empty query shows.
+   *
+   * @returns The paths, last opened first, empty while the setting is off.
+   */
+  public getOpenedPaths(): readonly string[] {
+    return this.pluginSettingsComponent.settings.shouldRankUsedNotesFirst ? this.noteUsage.getOpenedPaths(Date.now()) : [];
+  }
+
   public override onload(): void {
     super.onload();
 
@@ -66,9 +75,12 @@ export class NoteUsageComponent extends ComponentEx {
   }
 
   private handleFileOpen(file: null | TFile): void {
-    if (file && this.pluginSettingsComponent.settings.shouldRankUsedNotesFirst && this.noteUsage.recordOpening(file.path, Date.now())) {
-      this.save();
+    if (!(file && this.pluginSettingsComponent.settings.shouldRankUsedNotesFirst)) {
+      return;
     }
+
+    this.noteUsage.recordOpening(file.path, Date.now());
+    this.save();
   }
 
   private save(): void {

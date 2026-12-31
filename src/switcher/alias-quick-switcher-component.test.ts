@@ -93,7 +93,7 @@ function createComponent(): AliasQuickSwitcherComponent {
       }
     }),
     labelIndexComponent,
-    noteUsageComponent: strictProxy<NoteUsageComponent>({ getLevels: () => new Map() }),
+    noteUsageComponent: strictProxy<NoteUsageComponent>({ getLevels: () => new Map(), getOpenedPaths: () => [] }),
     pluginSettingsComponent: strictProxy<PluginSettingsComponentBase<PluginSettings>>({ settings: new PluginSettings() })
   });
   component.load();

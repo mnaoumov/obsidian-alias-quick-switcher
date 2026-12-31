@@ -255,7 +255,7 @@ async function openSwitcher(query: string): Promise<string[]> {
 
       // A NOTIFICATION event, not a pretend keystroke, for the same reason the cross-platform suites use
       // one: nothing on this path gates on `isTrusted`, and `SuggestModal` rebuilds its list from this
-      // `input` event exactly as a real keystroke makes it. `AGENTS.md` says what a trusted per-character
+      // `input` event exactly as a real keystroke makes it. `docs/agents/cross-platform-suites.md` says what a trusted per-character
       // `pressKey` would cost instead, and why this suite's mobile twin keeps doing what this one does.
       input.value = currentQuery;
       input.dispatchEvent(new Event('input', { bubbles: true }));

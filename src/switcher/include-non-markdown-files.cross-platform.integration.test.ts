@@ -84,7 +84,7 @@ describe('The include non-markdown files setting', () => {
 
           // A NOTIFICATION event, not a pretend keystroke: nothing on this path gates on `isTrusted`, and
           // `SuggestModal` rebuilds its list from this `input` event exactly as a real keystroke makes it.
-          // Kept over a per-character trusted `pressKey` deliberately — `AGENTS.md` says what that costs.
+          // Kept over a per-character trusted `pressKey` deliberately — `docs/agents/cross-platform-suites.md` says what that costs.
           input.value = name;
           input.dispatchEvent(new Event('input', { bubbles: true }));
 

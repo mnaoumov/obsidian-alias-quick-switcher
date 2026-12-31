@@ -19,7 +19,7 @@ import {
  *
  * DESKTOP rather than cross-platform, deliberately: the icon set is bundled with the app and is the same
  * on both platforms, while the Android leg's ~30s per-eval budget is the scarce thing in this repo (see
- * `AGENTS.md`). Nothing here is platform-dependent, so paying that budget twice would buy nothing.
+ * `docs/agents/cross-platform-suites.md`). Nothing here is platform-dependent, so paying that budget twice would buy nothing.
  */
 
 const PLUGIN_ID = 'alias-quick-switcher';
@@ -165,7 +165,7 @@ describe('The source flairs', () => {
 
           // A NOTIFICATION event, not a pretend keystroke: nothing on this path gates on `isTrusted`, and
           // `SuggestModal` rebuilds its list from this `input` event exactly as a real keystroke makes it.
-          // Kept over a per-character trusted `pressKey` deliberately — `AGENTS.md` says what that costs.
+          // Kept over a per-character trusted `pressKey` deliberately — `docs/agents/cross-platform-suites.md` says what that costs.
           input.value = currentQuery;
           input.dispatchEvent(new Event('input', { bubbles: true }));
         },

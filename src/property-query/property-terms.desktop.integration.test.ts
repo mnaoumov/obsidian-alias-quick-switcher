@@ -16,7 +16,7 @@ import {
  * so an Obsidian release that changes how Search reads a property term fails here instead of drifting silently.
  *
  * DESKTOP rather than cross-platform: the parsing is this plugin's own code and identical on both, while each
- * query costs a Search round trip that the Android leg's per-eval budget (see `AGENTS.md`) cannot spare.
+ * query costs a Search round trip that the Android leg's per-eval budget (see `docs/agents/cross-platform-suites.md`) cannot spare.
  */
 
 const PLUGIN_ID = 'alias-quick-switcher';
@@ -283,7 +283,7 @@ async function searchWithSwitcher(params: SearchParams): Promise<string[]> {
         throw new TypeError('The switcher has no input.');
       }
 
-      // A NOTIFICATION event, not a pretend keystroke — `AGENTS.md` says why the suites type this way.
+      // A NOTIFICATION event, not a pretend keystroke — `docs/agents/cross-platform-suites.md` says why the suites type this way.
       input.value = `${query} ${folder}/`;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(300);

@@ -67,7 +67,7 @@ describe('The default filters', () => {
           throw new TypeError('The switcher has no input.');
         }
 
-        // A NOTIFICATION event, not a pretend keystroke: `AGENTS.md` says why the suites type this way.
+        // A NOTIFICATION event, not a pretend keystroke: `docs/agents/cross-platform-suites.md` says why the suites type this way.
         input.value = query;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       },

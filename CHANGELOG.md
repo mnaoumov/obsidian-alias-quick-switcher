@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 2.5.0
+
+This release has 2 new features, 3 fixes and 3 documentation changes. 10 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **ranking:** rank the notes you use first, off by default
+- **commands:** add `Request a feature` and `Start a discussion`
+
+### Fixed
+
+- **settings:** never save the defaults over settings that could not be read
+- **notices:** wrap a long button label instead of cutting it off
+- **notices:** keep plugin notices until read, close update notice on any button
+
+### Documentation
+
+- add .env.example with every key of .env
+- **agents:** record the CI release pages hand-off and the vault-only fence
+- keep the demo-vault welcome out of the documentation site
+
 ## 2.4.0
 
 This release has 2 new features and 4 documentation changes. 12 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

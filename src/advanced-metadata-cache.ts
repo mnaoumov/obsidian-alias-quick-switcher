@@ -24,20 +24,21 @@ export const ADVANCED_METADATA_CACHE_PLUGIN_ID = 'advanced-metadata-cache';
 export const ADVANCED_METADATA_CACHE_PLUGIN_NAME = 'Advanced Metadata Cache';
 
 /**
- * The contract version range this plugin compiled against. `getTitlePropertyNames` has been published since
- * contract `1.0.0`, the first one.
+ * The contract version range this plugin compiled against. `getTitlePropertyNames` and `getTitles` have
+ * been published since contract `1.0.0`, the first one.
  */
 export const ADVANCED_METADATA_CACHE_API_VERSION_RANGE = '^1';
 
 /**
- * What the LABEL INDEX needs — the one read, published since contract `1.0.0`.
+ * What the LABEL INDEX needs — the two title reads, published since contract `1.0.0`.
  *
  * Supplied to `watchPluginApi` as the consumer's own contract, which wins over the provider's, so the index
  * asks for exactly what it calls and nothing the migration below needs. The entry is the provider's own, schemas
  * included.
  */
 export const ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT: TypedApiContract<AdvancedMetadataCacheTitlesApi> = {
-  getTitlePropertyNames: ADVANCED_METADATA_CACHE_API_CONTRACT.getTitlePropertyNames
+  getTitlePropertyNames: ADVANCED_METADATA_CACHE_API_CONTRACT.getTitlePropertyNames,
+  getTitles: ADVANCED_METADATA_CACHE_API_CONTRACT.getTitles
 };
 
 /**
@@ -71,7 +72,7 @@ export type AdvancedMetadataCacheLinkTextsApi = Pick<AdvancedMetadataCacheFullAp
 /**
  * The slice of `Advanced Metadata Cache`'s public API the label index calls.
  */
-export type AdvancedMetadataCacheTitlesApi = Pick<AdvancedMetadataCacheFullApi, 'getTitlePropertyNames'>;
+export type AdvancedMetadataCacheTitlesApi = Pick<AdvancedMetadataCacheFullApi, 'getTitlePropertyNames' | 'getTitles'>;
 
 /**
  * The settings this plugin once owned and now proposes to `Advanced Metadata Cache`.

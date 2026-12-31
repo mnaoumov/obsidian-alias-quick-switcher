@@ -21,7 +21,8 @@ import {
   ALIAS_LABEL_SOURCE,
   LabelSourceKind,
   LINK_TEXT_LABEL_SOURCE,
-  REAL_NAME_LABEL_SOURCE
+  REAL_NAME_LABEL_SOURCE,
+  TITLE_LABEL_SOURCE
 } from '../matching/segment-matcher.ts';
 import { LabelIndex } from './label-index.ts';
 
@@ -69,6 +70,71 @@ describe('setLinkTextsReader', () => {
 
     labelIndex.setLinkTextsReader(null);
     expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf')]);
+  });
+});
+
+describe('setTitlesReader', () => {
+  it('should add the titles no listed property gave, after the ones it did and before the link texts', () => {
+    labelIndex.setTitlePropertyNames(['title']);
+    labelIndex.setLinkTextsReader(() => ['romeo quebec', 'Kilo']);
+    labelIndex.setTitlesReader((target) => target.path === 'Alpha/Bravo/Charlie.md' ? ['Foxtrot', 'Romeo Quebec'] : []);
+    expect(labelsOfFile('Alpha/Bravo/Charlie.md')).toStrictEqual([
+      realNameLabel('Charlie'),
+      aliasLabel('Echo'),
+      propertyLabel('title', 'Foxtrot'),
+      { source: TITLE_LABEL_SOURCE, text: 'Romeo Quebec' },
+      { source: LINK_TEXT_LABEL_SOURCE, text: 'Kilo' }
+    ]);
+  });
+
+  it('should name a folder by the titles of its folder note, and read them again for a new reader', () => {
+    labelIndex.setTitlesReader(() => ['Romeo Quebec']);
+    expect(labelsOfFolder('Alpha/Bravo').map((label) => label.text)).toStrictEqual(['Bravo', 'Delta', 'Romeo Quebec']);
+
+    labelIndex.setTitlesReader(null);
+    expect(labelsOfFolder('Alpha/Bravo').map((label) => label.text)).toStrictEqual(['Bravo', 'Delta']);
+  });
+
+  it.each([
+    ['title', { title: 'Romeo Quebec\n' }, 'Romeo Quebec'],
+    ['title', { title: 2026 }, '2026'],
+    ['names.full', { names: { full: 'Romeo Quebec' } }, 'Romeo Quebec'],
+    ['names.full', { 'names': { full: 'Kilo' }, 'names.full': 'Romeo Quebec' }, 'Romeo Quebec']
+  ])('should keep the key of %s for a title the provider reads out of %o', (propertyName, frontmatter, title) => {
+    appMock.metadataCache.cache__.set('Alpha/Bravo/Golf.md', { frontmatter });
+    labelIndex.setTitlePropertyNames([propertyName]);
+    labelIndex.setTitlesReader(() => [title]);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf'), propertyLabel(propertyName, title)]);
+  });
+
+  it('should read no title out of a path that steps into a list or a scalar', () => {
+    appMock.metadataCache.cache__.set('Alpha/Bravo/Golf.md', { frontmatter: { names: ['Kilo'], title: 'Lima' } });
+    labelIndex.setTitlePropertyNames(['names.full', 'title.full', 'missing.full']);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf')]);
+  });
+
+  it('should read a file once per reader set, keeping its answer while its titles are the same', () => {
+    let titles = ['Romeo Quebec'];
+    let readCount = 0;
+
+    function reader(): string[] {
+      readCount++;
+      return [...titles];
+    }
+
+    labelIndex.setTitlesReader(reader);
+    const labels = labelsOfFile('Alpha/Bravo/Golf.md');
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toBe(labels);
+    expect(readCount).toBe(1);
+
+    labelIndex.setTitlesReader(reader);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toBe(labels);
+    expect(readCount).toBe(2);
+
+    // What reversing a name pattern in the provider's settings does: no event about the note says so.
+    titles = ['Quebec Romeo'];
+    labelIndex.setTitlesReader(reader);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf'), { source: TITLE_LABEL_SOURCE, text: 'Quebec Romeo' }]);
   });
 });
 
@@ -145,7 +211,8 @@ describe('the title properties', () => {
     expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([
       realNameLabel('Golf'),
       propertyLabel('nicknames', 'Kilo'),
-      propertyLabel('nicknames', 'Lima')
+      propertyLabel('nicknames', 'Lima'),
+      propertyLabel('nicknames', '7')
     ]);
   });
 

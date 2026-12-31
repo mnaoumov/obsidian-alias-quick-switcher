@@ -61,10 +61,16 @@ let settings: PluginSettings;
  */
 let titlePropertyNames: string[];
 
+/**
+ * The titles that module currently answers, by path.
+ */
+let titlesByPath: Map<string, string[]>;
+
 beforeEach(() => {
   appMock = App.createConfigured__({ files: VAULT_FILES });
   app = appMock.asOriginalType__();
   titlePropertyNames = [];
+  titlesByPath = new Map();
   settings = new PluginSettings();
   linkTextsByPath = new Map();
   linkTextsListeners = [];
@@ -142,6 +148,27 @@ describe('LabelIndexComponent', () => {
       component.refresh();
 
       expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Kilo']);
+    });
+
+    it('should adopt the names built from name parts, and their change by the next open', () => {
+      publishAdvancedMetadataCacheApi();
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      component.refresh();
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Romeo Quebec']);
+
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Quebec Romeo']);
+      component.refresh();
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Quebec Romeo']);
+    });
+
+    it('should answer without titles, not fail, for a file first read after the other plugin unloaded', () => {
+      publishAdvancedMetadataCacheApi();
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      component.refresh();
+
+      providerComponent.unload();
+
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo']);
     });
 
     it('should fall back to aliases alone once the other plugin withdraws its API', () => {
@@ -281,14 +308,16 @@ function notifyLinkTextsChanged(targetPaths: null | readonly string[]): void {
 }
 
 /**
- * Publishes a stand-in for `Advanced Metadata Cache`'s API, answering from {@link titlePropertyNames} at call time.
+ * Publishes a stand-in for `Advanced Metadata Cache`'s API, answering from {@link titlePropertyNames} and
+ * {@link titlesByPath} at call time.
  */
 function publishAdvancedMetadataCacheApi(): void {
   providerComponent = new Component();
   providerComponent.load();
   publishPluginApi<AdvancedMetadataCacheTitlesApi>({
     api: {
-      getTitlePropertyNames: (): string[] => [...titlePropertyNames]
+      getTitlePropertyNames: (): string[] => [...titlePropertyNames],
+      getTitles: (pathOrFile): string[] => titlesByPath.get(typeof pathOrFile === 'string' ? pathOrFile : pathOrFile.path) ?? []
     },
     apiVersion: '1.0.0',
     component: providerComponent,

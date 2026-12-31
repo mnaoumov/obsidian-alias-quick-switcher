@@ -117,18 +117,20 @@ export class LabelIndexComponent extends ComponentEx {
 
   /**
    * Re-reads everything that is settled once per switcher session rather than once per keystroke: the title
-   * properties, the folder-note setup, and whether link texts are matched.
+   * properties, where titles are read from, the folder-note setup, and whether link texts are matched.
    *
    * The first two are read LIVE from the plugin that owns them, never copied into this plugin's settings. The title
    * properties belong to `Advanced Metadata Cache`'s `Titles` module, so a user types `title` in one place; and
    * `FolderNoteLocation.Auto` reads the installed `folder-notes` plugin's own settings. Either way, reconfiguring
    * the owner takes effect the next time the switcher opens, with nothing to go stale and no migration to seed.
    *
-   * A missing API reads as no title properties. The dependency gate keeps this plugin from loading without one,
+   * A missing API reads as no title properties and no titles. The dependency gate keeps this plugin from loading without one,
    * so that is only ever the moment the provider is unloading, and aliases alone are the honest answer there.
    */
   public refresh(): void {
     this.labelIndex.setTitlePropertyNames(this.advancedMetadataCacheApiRef?.value?.getTitlePropertyNames() ?? []);
+    // Asks the ref at each read: an API kept from here would throw once the provider unloads with a switcher open.
+    this.labelIndex.setTitlesReader((file) => this.advancedMetadataCacheApiRef?.value?.getTitles(file) ?? []);
     this.labelIndex.setFolderNoteConfig(resolveFolderNoteConfig({ app: this.app }));
     this.applyLinkTextsReader();
   }

@@ -14,7 +14,7 @@ import { LabelSourceKind } from '../matching/segment-matcher.ts';
  * Builds the vault-backed {@link PropertyFilterContext}.
  *
  * A link's target names come from the {@link LabelIndex}, so they are the same names the switcher itself
- * matches a note by — its basename, its aliases and its title properties — and are memoized the same way.
+ * matches a note by, link texts aside — its basename, its aliases and its titles — and are memoized the same way.
  *
  * @param app - The Obsidian app.
  * @param labelIndex - The index that names a link's target.

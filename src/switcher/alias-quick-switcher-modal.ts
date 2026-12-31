@@ -872,6 +872,11 @@ function buildSourceFlair(source: LabelSource): null | SourceFlair {
     return { ariaLabel: 'Link text', iconId: LINK_TEXT_FLAIR_ICON_ID };
   }
 
+  // The property glyph, because properties are what the name comes from. The provider does not say which ones.
+  if (source.kind === LabelSourceKind.Title) {
+    return { ariaLabel: 'Name from properties', iconId: PROPERTY_FLAIR_ICON_ID };
+  }
+
   return { ariaLabel: source.propertyName, iconId: PROPERTY_FLAIR_ICON_ID };
 }
 

@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2.6.0
+
+This release has 3 new features and 1 documentation change. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **switcher:** list notes last by a default filter, and compare dates in a property term
+- **switcher:** start the empty list with the notes really opened
+- **switcher:** hide notes by default filters until a query names the property
+
+### Documentation
+
+- split AGENTS.md into topic files that are read on demand
+
 ## 2.5.0
 
 This release has 2 new features, 3 fixes and 3 documentation changes. 10 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

@@ -20,6 +20,7 @@ import type {
 
 import {
   LabelMatchQuality,
+  LabelSourceKind,
   MatchTier
 } from './segment-matcher.ts';
 
@@ -61,6 +62,24 @@ export interface CreateCandidateComparatorParams {
 }
 
 /**
+ * Parameters for {@link rankCandidates}.
+ *
+ * @typeParam Candidate - The kind of candidate being ordered.
+ */
+export interface RankCandidatesParams<Candidate extends RankedCandidate> extends CreateCandidateComparatorParams {
+  /**
+   * The matched candidates, in any order.
+   */
+  readonly candidates: readonly Candidate[];
+
+  /**
+   * How much each file is used, by path, higher for more. A file that is absent is not used. Empty leaves the order
+   * to {@link CreateCandidateComparatorParams.mode} alone.
+   */
+  readonly usageLevels: ReadonlyMap<string, number>;
+}
+
+/**
  * One matched candidate, ready to be ordered against the others.
  */
 export interface RankedCandidate {
@@ -68,6 +87,11 @@ export interface RankedCandidate {
    * How the query lay over {@link path}.
    */
   readonly match: PathMatch;
+
+  /**
+   * The path of the file a pick opens, which for a folder is its folder note. Use is counted per opened file.
+   */
+  readonly openTargetPath: string;
 
   /**
    * The candidate's vault-relative path, used for the last tiebreaks and for recency.
@@ -105,6 +129,65 @@ export function createCandidateComparator(params: CreateCandidateComparatorParam
 }
 
 /**
+ * Orders matched candidates, best first, lifting the files the user works with above the better textual matches.
+ *
+ * With nothing used among the matches the order is exactly {@link createCandidateComparator}'s. Otherwise it is:
+ *
+ * 1. The file whose name was typed in full, when only one file has that name. Whoever types a whole name asks for
+ *    that note, so use never pushes it down. An alias or a title counts only when the ranking mode already puts the file
+ *    first, because a rarely opened note would otherwise RISE above the used ones by an alias it happens to have.
+ * 2. The used files, most used first. A tie falls back to the ranking mode.
+ * 3. Everything else, in the ranking mode's order.
+ *
+ * Split into groups rather than folded into the comparator, because the used files are a handful and the rest may be
+ * most of the vault: the long sort costs what it did before.
+ *
+ * @typeParam Candidate - The kind of candidate being ordered.
+ * @param params - The candidates and what orders them.
+ * @returns A new, ordered array.
+ */
+export function rankCandidates<Candidate extends RankedCandidate>(params: RankCandidatesParams<Candidate>): Candidate[] {
+  const { candidates, usageLevels } = params;
+  const compare = createCandidateComparator(params);
+  const used = new Map<Candidate, number>();
+
+  for (const candidate of candidates) {
+    const level = usageLevels.get(candidate.openTargetPath);
+
+    if (level !== undefined && checkGivenNameMatched(candidate.match)) {
+      used.set(candidate, level);
+    }
+  }
+
+  if (used.size === 0) {
+    return [...candidates].sort(compare);
+  }
+
+  const fullNamePath = findFullNamePath(candidates, compare);
+  const fullNameMatches: Candidate[] = [];
+  const usedMatches: [Candidate, number][] = [];
+  const otherMatches: Candidate[] = [];
+
+  for (const candidate of candidates) {
+    const level = used.get(candidate);
+
+    if (candidate.openTargetPath === fullNamePath) {
+      fullNameMatches.push(candidate);
+    } else if (level === undefined) {
+      otherMatches.push(candidate);
+    } else {
+      usedMatches.push([candidate, level]);
+    }
+  }
+
+  return [
+    ...fullNameMatches.sort(compare),
+    ...usedMatches.sort(([a, levelA], [b, levelB]) => levelB - levelA || compare(a, b)).map(([candidate]) => candidate),
+    ...otherMatches.sort(compare)
+  ];
+}
+
+/**
  * Whether every position the query actually matched came out at least this good.
  *
  * @param match - The match.
@@ -113,6 +196,18 @@ export function createCandidateComparator(params: CreateCandidateComparatorParam
  */
 function checkEveryMatchedPosition(match: PathMatch, quality: LabelMatchQuality): boolean {
   return match.positions.every((position) => !position || position.quality >= quality);
+}
+
+/**
+ * Whether the query's text stands unbroken in a name the leaf was GIVEN: its real name, an alias or a title. Use lifts
+ * nothing weaker. A hit on a folder alone would lift whichever note of that folder was opened last, and a link text or
+ * scattered letters are too loose a match to stand above a good one.
+ *
+ * @param match - The match.
+ * @returns `true` when such a name matched.
+ */
+function checkGivenNameMatched(match: PathMatch): boolean {
+  return checkLeaf(match, LabelMatchQuality.Substring) && readLeafMatch(match)?.source.kind !== LabelSourceKind.LinkText;
 }
 
 /**
@@ -155,6 +250,32 @@ function compareByTier(a: RankedCandidate, b: RankedCandidate): number {
 
 function countSlashes(path: string): number {
   return (path.match(/\//g) ?? []).length;
+}
+
+/**
+ * Finds the one file whose given name the query typed in full, and that name entitles to stay first.
+ *
+ * Counted by the file a pick opens, so a folder and its folder note under one name are still one file.
+ *
+ * @param candidates - The matched candidates.
+ * @param compare - The ranking mode's order.
+ * @returns The file's path, or `null` when no file or more than one has the name, or when it is only an alias or a title
+ *   of a file the ranking mode does not put first.
+ */
+function findFullNamePath(candidates: readonly RankedCandidate[], compare: (a: RankedCandidate, b: RankedCandidate) => number): null | string {
+  const fullNameMatches = candidates.filter(({ match }) => checkLeaf(match, LabelMatchQuality.Exact) && checkGivenNameMatched(match));
+  const [path = null, ...otherPaths] = new Set(fullNameMatches.map(({ openTargetPath }) => openTargetPath));
+
+  if (path === null || otherPaths.length > 0) {
+    return null;
+  }
+
+  if (fullNameMatches.some(({ match }) => readLeafMatch(match)?.source.kind === LabelSourceKind.RealName)) {
+    return path;
+  }
+
+  const isFirstAlready = fullNameMatches.some((fullNameMatch) => candidates.every((candidate) => compare(fullNameMatch, candidate) <= 0));
+  return isFirstAlready ? path : null;
 }
 
 /**

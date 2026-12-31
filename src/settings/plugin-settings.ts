@@ -62,6 +62,14 @@ export class PluginSettings {
   public shouldMatchLinkTexts = true;
 
   /**
+   * Whether the notes the user opens recently and often rank above notes whose names fit the query better. Turning it
+   * on is also what starts the counting: nothing is recorded while it is off.
+   *
+   * Off by default: the default order never reorders the matches the built-in switcher already gives.
+   */
+  public shouldRankUsedNotesFirst = false;
+
+  /**
    * Whether the built-in Quick switcher's `switcher:open` command, and every hotkey on it (`Mod+O` by default), opens
    * this plugin's switcher instead.
    *

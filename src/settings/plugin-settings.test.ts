@@ -29,6 +29,11 @@ describe('PluginSettings', () => {
     expect(settings.shouldReplaceQuickSwitcher).toBe(false);
   });
 
+  it('should not reorder matches by use by default', () => {
+    const settings = new PluginSettings();
+    expect(settings.shouldRankUsedNotesFirst).toBe(false);
+  });
+
   it('should have nothing waiting to be handed over on a fresh install', () => {
     const settings = new PluginSettings();
     expect(settings.proposedTitlePropertyName).toBeNull();

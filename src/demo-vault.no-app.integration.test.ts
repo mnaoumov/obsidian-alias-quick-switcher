@@ -17,6 +17,8 @@ registerDemoVaultCoverageSuite({
       'Alpha/Bravo/Bravo.md',
       'Alpha/Bravo/Charlie.md',
       'Reference/English.md',
+      'Reference/Monthly report.md',
+      'Reference/Report.md',
       'Reference/Ukrainian.md'
     ]
   },

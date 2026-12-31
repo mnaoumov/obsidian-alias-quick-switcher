@@ -32,7 +32,7 @@ import type {
 } from '../property-query/property-filter.ts';
 import type { PropertyQuery } from '../property-query/property-query-parser.ts';
 
-import { createCandidateComparator } from '../matching/ranking.ts';
+import { rankCandidates } from '../matching/ranking.ts';
 import {
   checkIsAliasLike,
   LabelSourceKind,
@@ -142,6 +142,11 @@ interface AliasQuickSwitcherModalConstructorParams {
   readonly app: App;
   readonly labelIndex: LabelIndex;
   readonly settings: SwitcherSettings;
+
+  /**
+   * How much each file is used, by path. Empty while the `Rank notes you use first` setting is off.
+   */
+  readonly usageLevels: ReadonlyMap<string, number>;
 }
 
 /**
@@ -237,6 +242,11 @@ const PROPERTY_FLAIR_ICON_ID = 'lucide-text';
 const SUGGESTION_LIMIT = 50;
 
 /**
+ * Sorts below every real usage level. Finite, because the levels are subtracted.
+ */
+const UNUSED_LEVEL = Number.MIN_SAFE_INTEGER;
+
+/**
  * How many values a property term offers to complete while its value is typed. Enough to pick from without
  * pushing every note row below the fold.
  */
@@ -265,12 +275,14 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   private readonly propertyValuesByKey = new Map<string, readonly PropertyValueCount[]>();
 
   private readonly settings: SwitcherSettings;
+  private readonly usageLevels: ReadonlyMap<string, number>;
 
   public constructor(params: AliasQuickSwitcherModalConstructorParams) {
     super(params.app);
     this.labelIndex = params.labelIndex;
     this.propertyFilterContext = createPropertyFilterContext(params.app, params.labelIndex);
     this.settings = params.settings;
+    this.usageLevels = params.usageLevels;
 
     addPluginCssClasses(this.containerEl, 'alias-quick-switcher-modal');
     this.setPlaceholder('Type a path, an alias, or any mixture of the two');
@@ -446,8 +458,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   /**
    * The notes a query with property terms finds.
    *
-   * With no path text beside the terms, every note the terms find is listed, recently opened first and then by
-   * path. Folder rows are left out there, because the folder note's own row already stands for it.
+   * With no path text beside the terms, every note the terms find is listed: the used ones first while the setting asks
+   * for that, then the recently opened, then by path. Folder rows are left out there, because the folder note's own row already stands for it.
    *
    * @param candidates - The candidates the excluded words left.
    * @param propertyQuery - The parsed query.
@@ -460,7 +472,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     return tokens.length > 0 ? this.matchCandidates(filtered, tokens) : filtered
       .filter((candidate) => !candidate.isFolder)
       .sort((left, right) =>
-        (this.lastOpenFileIndexMap.get(left.path) ?? Infinity) - (this.lastOpenFileIndexMap.get(right.path) ?? Infinity)
+        (this.usageLevels.get(right.path) ?? UNUSED_LEVEL) - (this.usageLevels.get(left.path) ?? UNUSED_LEVEL)
+        || (this.lastOpenFileIndexMap.get(left.path) ?? Infinity) - (this.lastOpenFileIndexMap.get(right.path) ?? Infinity)
         || left.path.localeCompare(right.path)
       )
       .map((candidate) => ({ candidate, match: null, path: candidate.path }));
@@ -544,16 +557,16 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       const match = matchPath({ mode, positions: candidate.positions, tokens });
 
       if (match) {
-        matched.push({ candidate, match, path: candidate.path });
+        matched.push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path });
       }
     }
 
-    matched.sort(createCandidateComparator({
+    return deduplicateByOpenTarget(rankCandidates({
+      candidates: matched,
       lastOpenFileIndexMap: this.lastOpenFileIndexMap,
-      mode: this.settings.rankingMode
+      mode: this.settings.rankingMode,
+      usageLevels: this.usageLevels
     }));
-
-    return deduplicateByOpenTarget(matched);
   }
 
   private rememberRecentFiles(): void {

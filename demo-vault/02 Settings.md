@@ -37,6 +37,9 @@ Both of these are explained, and demonstrated, in [03 Algorithms](<./03 Algorith
 
 ## Ranking
 
+- `shouldRankUsedNotesFirst`
+  - shown as **Rank notes you use first**. Off by default. On, the notes you open recently and often come above notes whose names fit the query better, whichever `rankingMode` you chose. Demonstrated, with the exact rules, in [03 Algorithms](<./03 Algorithms.md>).
+  - counting starts when you turn it on. The record stays in Obsidian's local storage on this device, never in the vault or in `data.json`, and nothing is recorded while the setting is off.
 - `recentFilesBoostCount`
   - how many recently-opened files rank above the rest when scores are otherwise tied. Set it to zero to turn the recency tiebreak off entirely.
 

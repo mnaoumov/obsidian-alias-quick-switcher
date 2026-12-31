@@ -136,6 +136,11 @@ export interface SwitcherSettings {
   readonly excludedPathPatterns: readonly string[];
 
   /**
+   * Property terms like {@link SwitcherSettings.defaultFilters}, but a note that fails one is listed below all the others.
+   */
+  readonly listLastFilters: readonly string[];
+
+  /**
    * Which order results are shown in.
    */
   readonly rankingMode: RankingMode;
@@ -222,10 +227,22 @@ interface Candidate {
   readonly positions: readonly PathPosition[];
 }
 
-/**
- * Whether a candidate the query finds is listed. One the default filters hide is counted instead.
- */
 type CandidateFilter = (candidate: Candidate) => boolean;
+
+/**
+ * Where a candidate the query finds goes.
+ */
+interface CandidatePlacement {
+  /**
+   * Whether it is listed below all the others.
+   */
+  readonly checkIsLast: CandidateFilter;
+
+  /**
+   * Whether it is listed at all. One the default filters hide is counted instead.
+   */
+  readonly checkIsListed: CandidateFilter;
+}
 
 /**
  * A {@link Suggestion} that actually matched, so it can be ordered.
@@ -302,10 +319,11 @@ const VALUE_COMPLETION_LIMIT = 8;
 export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   private candidates: readonly Candidate[] = [];
   private candidatesByPath = new Map<string, Candidate>();
-  private defaultFilters: DefaultFilters;
   private excludedPaths = new PathSettings();
+  private hidingFilters: DefaultFilters;
   private readonly labelIndex: LabelIndex;
   private readonly lastOpenFileIndexMap = new Map<string, number>();
+  private listLastFilters: DefaultFilters;
   private readonly openedPaths: readonly string[];
   private readonly propertyFilterContext: PropertyFilterContext;
 
@@ -331,7 +349,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     this.propertyFilterContext = createPropertyFilterContext(params.app, params.labelIndex);
     this.settings = params.settings;
     this.usageLevels = params.usageLevels;
-    this.defaultFilters = this.createDefaultFilters();
+    this.hidingFilters = this.createDefaultFilters(this.settings.defaultFilters);
+    this.listLastFilters = this.createDefaultFilters(this.settings.listLastFilters);
 
     addPluginCssClasses(this.containerEl, 'alias-quick-switcher-modal');
     this.setPlaceholder('Type a path, an alias, or any mixture of the two');
@@ -352,30 +371,43 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       ? this.candidates
       : this.candidates.filter((candidate) => excludedWords.every((word) => !candidate.haystack.includes(word)));
 
-    const checkIsHidden = this.defaultFilters.createHiddenChecker(propertyQuery);
+    const checkIsHidden = this.hidingFilters.createFailureChecker(propertyQuery);
+    const checkIsLast = this.listLastFilters.createFailureChecker(propertyQuery);
     const hiddenPaths = new Set<string>();
-    const rows = this.collectRows(query, propertyQuery, candidates, (candidate) => {
-      if (!checkIsHidden(candidate.openTarget)) {
-        return true;
+    const placement: CandidatePlacement = {
+      checkIsLast: (candidate) => checkIsLast(candidate.openTarget),
+      checkIsListed: (candidate) => {
+        if (!checkIsHidden(candidate.openTarget)) {
+          return true;
+        }
+
+        // By the file a pick opens, so a folder note found both as a file and as its folder counts once.
+        hiddenPaths.add(candidate.openTarget.path);
+        return this.shouldShowHidden;
       }
+    };
 
-      // By the file a pick opens, so a folder note found both as a file and as its folder counts once.
-      hiddenPaths.add(candidate.openTarget.path);
-      return this.shouldShowHidden;
-    });
+    const completionRows: SwitcherRow[] = [];
+    const revealedRows: SwitcherRow[] = [];
+    const listedRows: SwitcherRow[] = [];
+    const lastRows: SwitcherRow[] = [];
 
-    if (this.shouldShowHidden) {
-      // First, right under any completion: left in their own order, those below the limit would still not be seen.
-      const noteRows = rows.filter((row) => checkIsNoteRow(row));
-      return [
-        ...rows.filter((row) => !checkIsNoteRow(row)),
-        ...noteRows.filter((row) => hiddenPaths.has(row.candidate.openTarget.path)),
-        ...noteRows.filter((row) => !hiddenPaths.has(row.candidate.openTarget.path))
-      ];
+    for (const row of this.collectRows(query, propertyQuery, candidates, placement)) {
+      if (!checkIsNoteRow(row)) {
+        completionRows.push(row);
+      } else if (hiddenPaths.has(row.candidate.openTarget.path)) {
+        revealedRows.push(row);
+      } else {
+        (placement.checkIsLast(row.candidate) ? lastRows : listedRows).push(row);
+      }
     }
 
+    // The revealed notes come first, right under any completion: left in their own order, those below the limit would
+    // still not be seen.
+    const rows = [...completionRows, ...revealedRows, ...listedRows, ...lastRows];
+
     // Kept inside the limit the base class cuts the list at, or a long list would lose the row.
-    return hiddenPaths.size === 0 ? rows : [...rows.slice(0, SUGGESTION_LIMIT - 1), { hiddenCount: hiddenPaths.size }];
+    return this.shouldShowHidden || hiddenPaths.size === 0 ? rows : [...rows.slice(0, SUGGESTION_LIMIT - 1), { hiddenCount: hiddenPaths.size }];
   }
 
   public onChooseSuggestion(row: SwitcherRow, event_: KeyboardEvent | MouseEvent): void {
@@ -392,7 +424,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
   public override onOpen(): void {
     this.excludedPaths = new PathSettings();
     this.excludedPaths.excludePaths = [...this.settings.excludedPathPatterns];
-    this.defaultFilters = this.createDefaultFilters();
+    this.hidingFilters = this.createDefaultFilters(this.settings.defaultFilters);
+    this.listLastFilters = this.createDefaultFilters(this.settings.listLastFilters);
     this.shouldShowHidden = false;
     this.propertyValuesByKey.clear();
     this.rememberRecentFiles();
@@ -546,15 +579,15 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
    *
    * @param candidates - The candidates the excluded words left.
    * @param propertyQuery - The parsed query.
-   * @param checkIsListed - Whether a note the query finds is listed.
+   * @param placement - Where a note the query finds goes.
    * @returns The note rows.
    */
-  private collectPropertySuggestions(candidates: readonly Candidate[], propertyQuery: PropertyQuery, checkIsListed: CandidateFilter): Suggestion[] {
+  private collectPropertySuggestions(candidates: readonly Candidate[], propertyQuery: PropertyQuery, placement: CandidatePlacement): Suggestion[] {
     const filtered = candidates.filter((candidate) => checkPropertyQuery({ context: this.propertyFilterContext, file: candidate.openTarget, query: propertyQuery }));
     const tokens = tokenizeQuery(propertyQuery.pathQuery);
 
-    return tokens.length > 0 ? this.matchCandidates(filtered, tokens, checkIsListed) : filtered
-      .filter((candidate) => !candidate.isFolder && checkIsListed(candidate))
+    return tokens.length > 0 ? this.matchCandidates(filtered, tokens, placement) : filtered
+      .filter((candidate) => !candidate.isFolder && placement.checkIsListed(candidate))
       .sort((left, right) =>
         (this.usageLevels.get(right.path) ?? UNUSED_LEVEL) - (this.usageLevels.get(left.path) ?? UNUSED_LEVEL)
         || (this.lastOpenFileIndexMap.get(left.path) ?? Infinity) - (this.lastOpenFileIndexMap.get(right.path) ?? Infinity)
@@ -600,13 +633,13 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     return suggestions;
   }
 
-  private collectRows(query: string, propertyQuery: PropertyQuery, candidates: readonly Candidate[], checkIsListed: CandidateFilter): SwitcherRow[] {
+  private collectRows(query: string, propertyQuery: PropertyQuery, candidates: readonly Candidate[], placement: CandidatePlacement): SwitcherRow[] {
     if (propertyQuery.groups.length === 0) {
       const tokens = tokenizeQuery(propertyQuery.pathQuery);
-      return tokens.length === 0 ? this.collectRecentSuggestions(candidates, checkIsListed) : this.matchCandidates(candidates, tokens, checkIsListed);
+      return tokens.length === 0 ? this.collectRecentSuggestions(candidates, placement.checkIsListed) : this.matchCandidates(candidates, tokens, placement);
     }
 
-    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(candidates, propertyQuery, checkIsListed)];
+    return [...this.collectValueCompletions(query, propertyQuery), ...this.collectPropertySuggestions(candidates, propertyQuery, placement)];
   }
 
   /**
@@ -648,13 +681,14 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       }));
   }
 
-  private createDefaultFilters(): DefaultFilters {
-    return new DefaultFilters({ context: this.propertyFilterContext, filters: this.settings.defaultFilters });
+  private createDefaultFilters(filters: readonly string[]): DefaultFilters {
+    return new DefaultFilters({ context: this.propertyFilterContext, filters });
   }
 
-  private matchCandidates(candidates: readonly Candidate[], tokens: readonly QueryToken[], checkIsListed: CandidateFilter): Suggestion[] {
+  private matchCandidates(candidates: readonly Candidate[], tokens: readonly QueryToken[], placement: CandidatePlacement): Suggestion[] {
     const mode = this.settings.segmentMatchMode;
     const matched: MatchedSuggestion[] = [];
+    const matchedLast: MatchedSuggestion[] = [];
 
     for (const candidate of candidates) {
       if (!checkHaystack(candidate.haystack, tokens, mode)) {
@@ -664,19 +698,23 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       const match = matchPath({ mode, positions: candidate.positions, tokens });
 
       // Hidden before the ranking, so a note the user cannot see never decides the order of the ones they can.
-      if (match && checkIsListed(candidate)) {
-        matched.push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path, positions: candidate.positions });
+      if (match && placement.checkIsListed(candidate)) {
+        (placement.checkIsLast(candidate) ? matchedLast : matched).push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path, positions: candidate.positions });
       }
     }
 
-    return deduplicateByOpenTarget(rankCandidates({
-      candidates: matched,
-      lastOpenFileIndexMap: this.lastOpenFileIndexMap,
-      mode: this.settings.rankingMode,
-      segmentMatchMode: mode,
-      tokens,
-      usageLevels: this.usageLevels
-    }));
+    // Ranked apart rather than moved afterwards, so a note listed last never decides the order of the others: an ended
+    // `Team meeting` would otherwise stop the current one from being the only file with that name.
+    return deduplicateByOpenTarget([matched, matchedLast].flatMap((group) =>
+      rankCandidates({
+        candidates: group,
+        lastOpenFileIndexMap: this.lastOpenFileIndexMap,
+        mode: this.settings.rankingMode,
+        segmentMatchMode: mode,
+        tokens,
+        usageLevels: this.usageLevels
+      })
+    ));
   }
 
   private rememberRecentFiles(): void {

@@ -69,12 +69,14 @@ class LineEditor {
 
 let app: AppOriginal;
 let defaultFilters: string[];
+let listLastFilters: string[];
 let onSessionStart: Mock<() => void>;
 
 beforeEach(async () => {
   const { App: AppMock } = await import('obsidian-test-mocks/obsidian');
   app = AppMock.createConfigured__({ files: VAULT_FILES }).asOriginalType__();
   defaultFilters = [];
+  listLastFilters = [];
   onSessionStart = vi.fn<() => void>();
 });
 
@@ -208,6 +210,33 @@ describe('the default filters', () => {
   });
 });
 
+describe('the filters that list last', () => {
+  beforeEach(() => {
+    listLastFilters = ['-[isoCode:en]'];
+  });
+
+  it('should list the notes that fail them below the others, and count nothing', () => {
+    expect(basenamesFor('-[location] Language')).toStrictEqual(['Ukrainian Sign', 'Ukrainian', 'English']);
+  });
+
+  it('should be off for a term that names their property', () => {
+    expect(basenamesFor('[isoCode] Language')).toStrictEqual(['English', 'Ukrainian Sign', 'Ukrainian']);
+  });
+
+  it('should be read afresh for the next session', () => {
+    const suggest = createSuggest();
+    listLastFilters = [];
+    suggest.onTrigger({ ch: 5, line: 0 }, castTo<Editor>(new LineEditor('[[[is')));
+    expect(suggest.getSuggestions(contextFor('-[location] Language'))[0]).toStrictEqual({ file: expect.objectContaining({ basename: 'English' }) as unknown });
+  });
+
+  it('should hide a note that fails a filter of both kinds', () => {
+    defaultFilters = ['-[isoCode:en]'];
+    const rows = createSuggest().getSuggestions(contextFor('-[location] Language'));
+    expect(rows.map((row) => 'file' in row ? row.file.basename : row)).toStrictEqual(['Ukrainian Sign', 'Ukrainian', { hiddenCount: 1 }]);
+  });
+});
+
 describe('renderSuggestion', () => {
   it('should render a note by its name over its path', () => {
     const el = createDiv();
@@ -256,6 +285,10 @@ describe('selectSuggestion', () => {
   });
 });
 
+function basenamesFor(query: string): string[] {
+  return createSuggest().getSuggestions(contextFor(query)).map((row) => 'file' in row ? row.file.basename : 'not a note');
+}
+
 function contextFor(query: string): EditorSuggestContext {
   return castTo<EditorSuggestContext>({ query });
 }
@@ -263,7 +296,7 @@ function contextFor(query: string): EditorSuggestContext {
 function createSuggest(): PropertyLinkSuggest {
   return new PropertyLinkSuggest({
     app,
-    getDefaultFilters: () => defaultFilters,
+    getDefaultFilterSettings: () => ({ defaultFilters, listLastFilters }),
     labelIndex: new LabelIndex({ app, folderNoteConfig: resolveFolderNoteConfig({ app }), titlePropertyNames: [] }),
     onSessionStart
   });

@@ -7,7 +7,7 @@ import process from 'node:process';
 // setting is documented in a note, and that the guard note/member still exist
 // (rename drift).
 //
-// The `Alpha/`, `Reference/` and `Stories/` notes are the fixture the plugin is demonstrated ON, not lessons about it, so they sit
+// The `Alpha/`, `Leases/`, `Reference/` and `Stories/` notes are the fixture the plugin is demonstrated ON, not lessons about it, so they sit
 // outside the authoring checks - they deliberately carry aliases and no explanatory prose, because that
 // is exactly the shape the switcher has to resolve.
 registerDemoVaultCoverageSuite({
@@ -16,6 +16,8 @@ registerDemoVaultCoverageSuite({
       'README.md',
       'Alpha/Bravo/Bravo.md',
       'Alpha/Bravo/Charlie.md',
+      'Leases/Office lease renewed.md',
+      'Leases/Office lease.md',
       'Reference/English.md',
       'Reference/Monthly report.md',
       'Reference/Report.md',

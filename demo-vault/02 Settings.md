@@ -18,8 +18,10 @@ Open **Settings -> Community plugins -> `Alias Quick Switcher`** to see the sett
   - paths matching any of these are never offered. Matched case-insensitively against the whole vault-relative path, so a pattern can exclude a folder or a single note. An entry takes one of three forms: a plain path (`Archive`), which matches that path and everything inside it; a glob (`*.pdf`, `Archive/**/Draft*`), where `*` stays within a folder, `**` crosses folders, a glob with no `/` matches a name at any depth and a trailing `/` matches folders only; or a regular expression written `/pattern/flags`, whose flags are honoured. Escape a literal `*`, `?` or `[` in a path with `\`.
 - `defaultFilters`
   - shown as **Default filters**. Property terms every query is held to without typing them, one per line: `-[draft:true]` hides the notes with `draft: true`. Empty by default. A query that names the property turns that line off, and the last row of the list says how many notes are hidden and shows them when picked. Demonstrated in [07 Default filters](<./07 Default filters.md>).
+- `listLastFilters`
+  - shown as **Default filters that list last**. The same kind of filter, one per line, but a note that fails one is listed below all the others instead of being hidden: `-[endDate < today]` puts the notes whose `endDate` has passed last. Empty by default. Demonstrated in [07 Default filters](<./07 Default filters.md>).
 - `shouldApplyDefaultFiltersToLinks`
-  - shown as **Default filters in links**. Off by default. On, the default filters also hold for the notes a property term in a link offers, such as `[[[isoCode:uk]`.
+  - shown as **Default filters in links**. Off by default. On, both kinds of default filters also hold for the notes a property term in a link offers, such as `[[[isoCode:uk]`.
 
 ## What counts as a name
 

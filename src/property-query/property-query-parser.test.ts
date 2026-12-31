@@ -34,6 +34,26 @@ describe('parsePropertyQuery', () => {
     expect(onlyTerm('[birth place:Kyiv]').key).toStrictEqual(word('birth place'));
   });
 
+  it.each([
+    ['[endDate < today]', word('endDate'), '<', null],
+    ['[endDate>=2026-01-31', word('endDate'), '>=', '2026-01-31'],
+    ['["end:date" < today]', phrase('end:date'), '<', null]
+  ])('should read the date comparison %s', (query, key, operator, day) => {
+    expect(onlyTerm(query)).toStrictEqual({ isNegated: false, key, value: { comparison: { day, operator }, kind: ValueConditionKind.DateComparison } });
+  });
+
+  it.each([
+    ['["endDate < today"]', phrase('endDate < today')],
+    ['[endDate < today:]', word('endDate < today')],
+    ['[endDate < tomorrow]', word('endDate < tomorrow')]
+  ])('should read %s as the name of a property', (query, key) => {
+    expect(onlyTerm(query)).toStrictEqual({ isNegated: false, key, value: { kind: ValueConditionKind.Exists } });
+  });
+
+  it('should read a comparison after a colon as text to look for, as core Search does', () => {
+    expect(onlyTerm('[endDate:<today]').value).toStrictEqual(expressionOf(patternOf(word('<today'))));
+  });
+
   it('should read a quoted key, which may hold a colon or a bracket', () => {
     expect(onlyTerm('["key]x:y":val]').key).toStrictEqual(phrase('key]x:y'));
   });

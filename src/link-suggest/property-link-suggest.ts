@@ -34,6 +34,21 @@ import {
 } from '../property-query/property-query-parser.ts';
 
 /**
+ * The default filters that hold for links, as the settings hold them.
+ */
+export interface DefaultFilterSettings {
+  /**
+   * The filters that hide a note.
+   */
+  readonly defaultFilters: readonly string[];
+
+  /**
+   * The filters that list a note last.
+   */
+  readonly listLastFilters: readonly string[];
+}
+
+/**
  * The last row of a list the default filters hid something from. A pick shows what they hid.
  */
 export interface PropertyLinkHiddenRow {
@@ -71,10 +86,10 @@ interface PropertyLinkSuggestConstructorParams {
   readonly app: App;
 
   /**
-   * Reads the default filters that hold for links, asked once per session. Empty while the user keeps them to the
-   * switcher.
+   * Reads the default filters that hold for links, asked once per session. Both lists are empty while the user keeps
+   * them to the switcher.
    */
-  readonly getDefaultFilters: () => readonly string[];
+  readonly getDefaultFilterSettings: () => DefaultFilterSettings;
 
   readonly labelIndex: LabelIndex;
 
@@ -103,8 +118,9 @@ const TRIGGER_REGEX = /\[\[(?<query>\[(?:(?!\]\]).)*)$/;
  * which no note name the built-in completes does, and declines everything else.
  */
 export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
-  private defaultFilters: DefaultFilters;
-  private readonly getDefaultFilters: () => readonly string[];
+  private readonly getDefaultFilterSettings: () => DefaultFilterSettings;
+  private hidingFilters: DefaultFilters;
+  private listLastFilters: DefaultFilters;
   private readonly onSessionStart: () => void;
   private readonly propertyFilterContext: PropertyFilterContext;
   private readonly propertyValuesByKey = new Map<string, readonly PropertyValueCount[]>();
@@ -116,10 +132,12 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
 
   public constructor(params: PropertyLinkSuggestConstructorParams) {
     super(params.app);
-    this.getDefaultFilters = params.getDefaultFilters;
+    this.getDefaultFilterSettings = params.getDefaultFilterSettings;
     this.onSessionStart = params.onSessionStart;
     this.propertyFilterContext = createPropertyFilterContext(params.app, params.labelIndex);
-    this.defaultFilters = this.createDefaultFilters();
+    const { defaultFilters, listLastFilters } = this.getDefaultFilterSettings();
+    this.hidingFilters = this.createDefaultFilters(defaultFilters);
+    this.listLastFilters = this.createDefaultFilters(listLastFilters);
     this.limit = NOTE_LIMIT;
   }
 
@@ -152,32 +170,41 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
       }
     }
 
-    const checkIsHidden = this.defaultFilters.createHiddenChecker(propertyQuery);
+    const checkIsHidden = this.hidingFilters.createFailureChecker(propertyQuery);
+    const checkIsLast = this.listLastFilters.createFailureChecker(propertyQuery);
     const hiddenRows: PropertyLinkRow[] = [];
     const listedRows: PropertyLinkRow[] = [];
+    const lastRows: PropertyLinkRow[] = [];
     const pathWords = propertyQuery.pathQuery.toLowerCase().split(/\s+/).filter(Boolean);
 
     for (const file of markdownFiles) {
       const lowerPath = file.path.toLowerCase();
 
       if (
-        pathWords.every((word) => lowerPath.includes(word))
-        && propertyQuery.excludedWords.every((word) => !lowerPath.includes(word))
-        && checkPropertyQuery({ context: this.propertyFilterContext, file, query: propertyQuery })
+        pathWords.some((word) => !lowerPath.includes(word))
+        || propertyQuery.excludedWords.some((word) => lowerPath.includes(word))
+        || !checkPropertyQuery({ context: this.propertyFilterContext, file, query: propertyQuery })
       ) {
-        (checkIsHidden(file) ? hiddenRows : listedRows).push({ file });
+        continue;
+      }
+
+      if (checkIsHidden(file)) {
+        hiddenRows.push({ file });
+      } else {
+        (checkIsLast(file) ? lastRows : listedRows).push({ file });
       }
     }
 
     rows.sort(compareRows);
     hiddenRows.sort(compareRows);
     listedRows.sort(compareRows);
+    lastRows.sort(compareRows);
 
     // Shown first once asked for: in their own order, those below the limit would still not be seen. The count is
     // kept inside the limit too, or a long list would lose it.
     return this.shouldShowHidden || hiddenRows.length === 0
-      ? [...rows, ...hiddenRows, ...listedRows]
-      : [...[...rows, ...listedRows].slice(0, NOTE_LIMIT - 1), { hiddenCount: hiddenRows.length }];
+      ? [...rows, ...hiddenRows, ...listedRows, ...lastRows]
+      : [...[...rows, ...listedRows, ...lastRows].slice(0, NOTE_LIMIT - 1), { hiddenCount: hiddenRows.length }];
   }
 
   public onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestTriggerInfo | null {
@@ -190,7 +217,9 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
 
     if (!this.context) {
       this.onSessionStart();
-      this.defaultFilters = this.createDefaultFilters();
+      const { defaultFilters, listLastFilters } = this.getDefaultFilterSettings();
+      this.hidingFilters = this.createDefaultFilters(defaultFilters);
+      this.listLastFilters = this.createDefaultFilters(listLastFilters);
       this.shouldShowHidden = false;
     }
 
@@ -258,8 +287,8 @@ export class PropertyLinkSuggest extends EditorSuggest<PropertyLinkRow> {
     this.close();
   }
 
-  private createDefaultFilters(): DefaultFilters {
-    return new DefaultFilters({ context: this.propertyFilterContext, filters: this.getDefaultFilters() });
+  private createDefaultFilters(filters: readonly string[]): DefaultFilters {
+    return new DefaultFilters({ context: this.propertyFilterContext, filters });
   }
 }
 

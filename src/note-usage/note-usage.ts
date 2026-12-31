@@ -98,7 +98,7 @@ export class NoteUsage {
   public recordOpening(path: string, now: number): boolean {
     const record = this.records.get(path);
 
-    if (record && now - record.openedAt < REPEAT_INTERVAL_IN_MILLISECONDS) {
+    if (record && Math.abs(now - record.openedAt) < REPEAT_INTERVAL_IN_MILLISECONDS) {
       return false;
     }
 
@@ -148,7 +148,8 @@ function checkIsNoteUsageRecord(value: unknown): value is NoteUsageRecord {
 }
 
 function computeScore(record: NoteUsageRecord, now: number): number {
-  // A clock set back would otherwise make the score grow instead of decay.
-  const age = Math.max(0, now - record.openedAt);
+  // A record from the future was stamped by a wrong clock. It decays by its distance from now, so it neither grows nor
+  // stays at full weight until that time comes.
+  const age = Math.abs(now - record.openedAt);
   return record.score * Math.exp(-Math.LN2 * age / HALF_LIFE_IN_MILLISECONDS);
 }

@@ -549,10 +549,13 @@ describe('the used notes', () => {
     expect(openTargetsFor('A')[0]).toBe('Alpha/Hotel/India.md');
   });
 
-  it('should offer a used folder note once, as its folder, when the folder is what matched', () => {
+  it('should lift a folder by the use of its folder note, and offer that note once', () => {
+    const query = 'l';
+    expect(suggestionsFor(query)[0]?.path).not.toBe('Alpha/Bravo');
     usageLevels = new Map([['Alpha/Bravo/Bravo.md', 0]]);
-    const suggestions = suggestionsFor('Del');
-    expect(suggestions.map(({ path }) => path)).toStrictEqual(['Alpha/Bravo', 'Alpha/Bravo/Charlie.md']);
+    const suggestions = suggestionsFor(query);
+    expect(suggestions[0]?.path).toBe('Alpha/Bravo');
+    expect(suggestions.filter(({ candidate }) => candidate.openTarget.path === 'Alpha/Bravo/Bravo.md')).toHaveLength(1);
   });
 });
 

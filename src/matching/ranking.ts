@@ -14,13 +14,18 @@ import {
 } from '@mnaoumov/typescript-lib/type-guards';
 
 import type {
+  LeafNameMatch,
+  MatchPathParams,
   PathMatch,
-  PositionMatch
+  PathPosition,
+  PositionMatch,
+  QueryToken,
+  SegmentMatchMode
 } from './segment-matcher.ts';
 
 import {
   LabelMatchQuality,
-  LabelSourceKind,
+  matchLeafNames,
   MatchTier
 } from './segment-matcher.ts';
 
@@ -66,11 +71,21 @@ export interface CreateCandidateComparatorParams {
  *
  * @typeParam Candidate - The kind of candidate being ordered.
  */
-export interface RankCandidatesParams<Candidate extends RankedCandidate> extends CreateCandidateComparatorParams {
+export interface RankCandidatesParams<Candidate extends UsageRankedCandidate> extends CreateCandidateComparatorParams {
   /**
    * The matched candidates, in any order.
    */
   readonly candidates: readonly Candidate[];
+
+  /**
+   * How one query segment is tested against one name.
+   */
+  readonly segmentMatchMode: SegmentMatchMode;
+
+  /**
+   * The tokenized query the candidates matched.
+   */
+  readonly tokens: readonly QueryToken[];
 
   /**
    * How much each file is used, by path, higher for more. A file that is absent is not used. Empty leaves the order
@@ -89,14 +104,32 @@ export interface RankedCandidate {
   readonly match: PathMatch;
 
   /**
+   * The candidate's vault-relative path, used for the last tiebreaks and for recency.
+   */
+  readonly path: string;
+}
+
+/**
+ * A {@link RankedCandidate} that can also be ordered by use.
+ */
+export interface UsageRankedCandidate extends RankedCandidate {
+  /**
    * The path of the file a pick opens, which for a folder is its folder note. Use is counted per opened file.
    */
   readonly openTargetPath: string;
 
   /**
-   * The candidate's vault-relative path, used for the last tiebreaks and for recency.
+   * The candidate's path positions, outermost first.
    */
-  readonly path: string;
+  readonly positions: readonly PathPosition[];
+}
+
+/**
+ * A candidate whose given name the query typed in full, and how.
+ */
+interface FullNameMatch {
+  readonly candidate: UsageRankedCandidate;
+  readonly nameMatch: LeafNameMatch;
 }
 
 /**
@@ -136,7 +169,9 @@ export function createCandidateComparator(params: CreateCandidateComparatorParam
  * 1. The file whose name was typed in full, when only one file has that name. Whoever types a whole name asks for
  *    that note, so use never pushes it down. An alias or a title counts only when the ranking mode already puts the file
  *    first, because a rarely opened note would otherwise RISE above the used ones by an alias it happens to have.
- * 2. The used files, most used first. A tie falls back to the ranking mode.
+ * 2. The used files, most used first. A tie falls back to the ranking mode. Only a file whose given name holds the query
+ *    unbroken is lifted: a hit on a folder alone would lift whichever note of that folder was opened last, and a link text
+ *    or scattered letters are too loose a match to stand above a good one.
  * 3. Everything else, in the ranking mode's order.
  *
  * Split into groups rather than folded into the comparator, because the used files are a handful and the rest may be
@@ -146,7 +181,7 @@ export function createCandidateComparator(params: CreateCandidateComparatorParam
  * @param params - The candidates and what orders them.
  * @returns A new, ordered array.
  */
-export function rankCandidates<Candidate extends RankedCandidate>(params: RankCandidatesParams<Candidate>): Candidate[] {
+export function rankCandidates<Candidate extends UsageRankedCandidate>(params: RankCandidatesParams<Candidate>): Candidate[] {
   const { candidates, usageLevels } = params;
   const compare = createCandidateComparator(params);
   const used = new Map<Candidate, number>();
@@ -154,7 +189,7 @@ export function rankCandidates<Candidate extends RankedCandidate>(params: RankCa
   for (const candidate of candidates) {
     const level = usageLevels.get(candidate.openTargetPath);
 
-    if (level !== undefined && checkGivenNameMatched(candidate.match)) {
+    if (level !== undefined && matchLeafNames(toMatchPathParams(params, candidate)).length > 0) {
       used.set(candidate, level);
     }
   }
@@ -163,7 +198,7 @@ export function rankCandidates<Candidate extends RankedCandidate>(params: RankCa
     return [...candidates].sort(compare);
   }
 
-  const fullNamePath = findFullNamePath(candidates, compare);
+  const fullNamePath = findFullNamePath(params, compare);
   const fullNameMatches: Candidate[] = [];
   const usedMatches: [Candidate, number][] = [];
   const otherMatches: Candidate[] = [];
@@ -196,18 +231,6 @@ export function rankCandidates<Candidate extends RankedCandidate>(params: RankCa
  */
 function checkEveryMatchedPosition(match: PathMatch, quality: LabelMatchQuality): boolean {
   return match.positions.every((position) => !position || position.quality >= quality);
-}
-
-/**
- * Whether the query's text stands unbroken in a name the leaf was GIVEN: its real name, an alias or a title. Use lifts
- * nothing weaker. A hit on a folder alone would lift whichever note of that folder was opened last, and a link text or
- * scattered letters are too loose a match to stand above a good one.
- *
- * @param match - The match.
- * @returns `true` when such a name matched.
- */
-function checkGivenNameMatched(match: PathMatch): boolean {
-  return checkLeaf(match, LabelMatchQuality.Substring) && readLeafMatch(match)?.source.kind !== LabelSourceKind.LinkText;
 }
 
 /**
@@ -248,6 +271,10 @@ function compareByTier(a: RankedCandidate, b: RankedCandidate): number {
   return a.match.tier - b.match.tier;
 }
 
+function compareFullNames(a: LeafNameMatch, b: LeafNameMatch): number {
+  return b.tokenCount - a.tokenCount || Number(b.isRealName) - Number(a.isRealName);
+}
+
 function countSlashes(path: string): number {
   return (path.match(/\//g) ?? []).length;
 }
@@ -255,27 +282,44 @@ function countSlashes(path: string): number {
 /**
  * Finds the one file whose given name the query typed in full, and that name entitles to stay first.
  *
- * Counted by the file a pick opens, so a folder and its folder note under one name are still one file.
+ * Counted by the file a pick opens, so a folder and its folder note under one name are still one file. The longest name
+ * wins, so `meeting notes` means `Meeting notes` rather than `Meetings/Notes`, and a real name wins over an alias.
  *
- * @param candidates - The matched candidates.
+ * @param params - The candidates and the query.
  * @param compare - The ranking mode's order.
  * @returns The file's path, or `null` when no file or more than one has the name, or when it is only an alias or a title
  *   of a file the ranking mode does not put first.
  */
-function findFullNamePath(candidates: readonly RankedCandidate[], compare: (a: RankedCandidate, b: RankedCandidate) => number): null | string {
-  const fullNameMatches = candidates.filter(({ match }) => checkLeaf(match, LabelMatchQuality.Exact) && checkGivenNameMatched(match));
-  const [path = null, ...otherPaths] = new Set(fullNameMatches.map(({ openTargetPath }) => openTargetPath));
+function findFullNamePath(params: RankCandidatesParams<UsageRankedCandidate>, compare: (a: RankedCandidate, b: RankedCandidate) => number): null | string {
+  let best: FullNameMatch[] = [];
+
+  for (const candidate of params.candidates) {
+    for (const nameMatch of matchLeafNames(toMatchPathParams(params, candidate))) {
+      if (nameMatch.quality !== LabelMatchQuality.Exact) {
+        continue;
+      }
+
+      const [first] = best;
+      const order = first ? compareFullNames(nameMatch, first.nameMatch) : 0;
+
+      if (order < 0) {
+        best = [];
+      }
+
+      if (order <= 0) {
+        best.push({ candidate, nameMatch });
+      }
+    }
+  }
+
+  const [path = null, ...otherPaths] = new Set(best.map(({ candidate }) => candidate.openTargetPath));
 
   if (path === null || otherPaths.length > 0) {
     return null;
   }
 
-  if (fullNameMatches.some(({ match }) => readLeafMatch(match)?.source.kind === LabelSourceKind.RealName)) {
-    return path;
-  }
-
-  const isFirstAlready = fullNameMatches.some((fullNameMatch) => candidates.every((candidate) => compare(fullNameMatch, candidate) <= 0));
-  return isFirstAlready ? path : null;
+  const isEntitled = best.some(({ candidate, nameMatch }) => nameMatch.isRealName || params.candidates.every((other) => compare(candidate, other) <= 0));
+  return isEntitled ? path : null;
 }
 
 /**
@@ -291,4 +335,8 @@ function readLeafMatch(match: PathMatch): null | PositionMatch {
   return match.tier === MatchTier.AncestorOnly
     ? null
     : ensureNonNullable(match.positions.at(-1), 'A match outside the ancestor-only tier has a leaf');
+}
+
+function toMatchPathParams(params: RankCandidatesParams<UsageRankedCandidate>, candidate: UsageRankedCandidate): MatchPathParams {
+  return { mode: params.segmentMatchMode, positions: candidate.positions, tokens: params.tokens };
 }

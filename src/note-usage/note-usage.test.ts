@@ -51,10 +51,12 @@ describe('NoteUsage', () => {
     expect(usage.recordOpening('Alpha.md', START + HOUR)).toBe(true);
   });
 
-  it('should not let a clock set back raise a score', () => {
+  it('should forget what a clock running ahead recorded once the clock is right, and count anew', () => {
     const usage = new NoteUsage(null);
-    usage.recordOpening('Alpha.md', START);
-    expect(usage.getLevels(START - 70 * DAY).get('Alpha.md')).toBe(0);
+    usage.recordOpening('Alpha.md', START + 365 * DAY);
+    expect(usage.getLevels(START).has('Alpha.md')).toBe(false);
+    expect(usage.recordOpening('Alpha.md', START)).toBe(true);
+    expect(usage.getLevels(START).get('Alpha.md')).toBe(0);
   });
 
   it('should follow a renamed file', () => {

@@ -79,7 +79,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'report');
 
 `Report` is first again. The order is:
 
-1. The note whose name you typed in full, when no other note has that name. An alias or a title typed in full counts too, if `rankingMode` already puts its note first.
+1. The note whose name you typed in full, when no other note has that name. Only another note's own file name counts there, not its aliases. An alias or a title typed in full works the same way, if `rankingMode` already puts its note first.
 2. The notes you use, the most used first. Every opening counts, and its weight halves every week, so a daily note stays above one you opened once today. Opening a note again within an hour counts once. Notes used about equally keep the order of `rankingMode`.
 3. Everything else, in the order of `rankingMode`.
 

@@ -17,8 +17,8 @@ import {
 
 import type { LabelIndex } from '../label-index/label-index.ts';
 import type {
-  RankedCandidate,
-  RankingMode
+  RankingMode,
+  UsageRankedCandidate
 } from '../matching/ranking.ts';
 import type {
   LabelSource,
@@ -196,7 +196,7 @@ interface Candidate {
 /**
  * A {@link Suggestion} that actually matched, so it can be ordered.
  */
-interface MatchedSuggestion extends RankedCandidate {
+interface MatchedSuggestion extends UsageRankedCandidate {
   readonly candidate: Candidate;
 }
 
@@ -557,7 +557,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       const match = matchPath({ mode, positions: candidate.positions, tokens });
 
       if (match) {
-        matched.push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path });
+        matched.push({ candidate, match, openTargetPath: candidate.openTarget.path, path: candidate.path, positions: candidate.positions });
       }
     }
 
@@ -565,6 +565,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       candidates: matched,
       lastOpenFileIndexMap: this.lastOpenFileIndexMap,
       mode: this.settings.rankingMode,
+      segmentMatchMode: mode,
+      tokens,
       usageLevels: this.usageLevels
     }));
   }

@@ -24,7 +24,6 @@ import type {
   LabelSource,
   PathMatch,
   PathPosition,
-  PropertyLabelSource,
   QueryToken
 } from '../matching/segment-matcher.ts';
 import type {
@@ -357,7 +356,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
 
     // The vault root is the one folder with no parent, and it is not a position: no query segment can name
     // it, because it contributes nothing to any vault-relative path.
-    let current: null | TFolder = abstractFile.parent;
+    let current = abstractFile.parent;
     while (current?.parent) {
       ancestors.unshift(current);
       current = current.parent;
@@ -704,8 +703,7 @@ function buildSourceFlair(source: LabelSource): null | SourceFlair {
     return { ariaLabel: 'Link text', iconId: LINK_TEXT_FLAIR_ICON_ID };
   }
 
-  const propertySource: PropertyLabelSource = source;
-  return { ariaLabel: propertySource.propertyName, iconId: PROPERTY_FLAIR_ICON_ID };
+  return { ariaLabel: source.propertyName, iconId: PROPERTY_FLAIR_ICON_ID };
 }
 
 /**

@@ -35,8 +35,8 @@ interface SettingsComponentHolder {
 export function openSwitcherWithQuery(app: App, query: string): void {
   runCommand(app, SWITCHER_COMMAND_ID);
 
-  const input = activeDocument.querySelector(SWITCHER_INPUT_SELECTOR);
-  if (!input?.instanceOf(HTMLInputElement)) {
+  const input = activeDocument.querySelector<HTMLInputElement>(SWITCHER_INPUT_SELECTOR);
+  if (!input) {
     throw new TypeError(`The switcher has no search field to type into — type ${query} into it yourself.`);
   }
 
@@ -74,7 +74,7 @@ export async function setSetting(app: App, propertyName: string, value: unknown)
     return;
   }
 
-  await plugin.pluginSettingsComponent.editAndSave((settings: Record<string, unknown>) => {
+  await plugin.pluginSettingsComponent.editAndSave((settings) => {
     settings[propertyName] = value;
   });
   new Notice(`${propertyName} is now ${String(value)}`);
@@ -96,7 +96,7 @@ export async function setTitlesModuleEnabled(app: App, isEnabled: boolean): Prom
     return;
   }
 
-  await plugin.pluginSettingsComponent.editAndSave((settings: Record<string, unknown>) => {
+  await plugin.pluginSettingsComponent.editAndSave((settings) => {
     settings['isTitlesModuleEnabled'] = isEnabled;
   });
   new Notice(`The Titles module is now ${isEnabled ? 'on' : 'off'}`);

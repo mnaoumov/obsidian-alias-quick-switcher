@@ -17,7 +17,6 @@
 import type { FolderNoteConfig } from '@mnaoumov/obsidian-lib/folder-note';
 import type {
   App,
-  FrontMatterCache,
   TFile,
   TFolder
 } from 'obsidian';
@@ -254,7 +253,7 @@ export class LabelIndex {
    * @returns Its aliases, then the values of each title property in configured order, then its link texts.
    */
   private readNonRealNameLabels(file: TFile): Label[] {
-    const frontmatter: FrontMatterCache | undefined = this.app.metadataCache.getFileCache(file)?.frontmatter ?? undefined;
+    const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     const labels: Label[] = (parseFrontMatterAliases(frontmatter) ?? []).map((alias) => ({ source: ALIAS_LABEL_SOURCE, text: alias }));
 
     for (const titlePropertyName of this.titlePropertyNames) {

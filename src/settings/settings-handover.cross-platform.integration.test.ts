@@ -79,7 +79,7 @@ async function answerDialog(buttonText: string): Promise<void> {
     },
     async start({ buttonText: text, centreDivisor, lib: { clickElement } }): Promise<void> {
       const button = [...document.querySelectorAll('.modal-container button')].find((candidate) => candidate.textContent === text);
-      if (!button?.instanceOf(HTMLElement)) {
+      if (!(button instanceof HTMLElement)) {
         throw new TypeError(`The dialog has no ${text} button.`);
       }
 
@@ -107,7 +107,7 @@ async function readHandoverState(): Promise<HandoverState> {
         throw new Error('A plugin of the handover is not enabled.');
       }
 
-      const saved: unknown = await plugin.loadData();
+      const saved = await plugin.loadData();
       const savedRecord = typeof saved === 'object' && saved !== null ? saved : {};
       const providerSaved: unknown = await provider.loadData();
       const providerRecord = typeof providerSaved === 'object' && providerSaved !== null ? providerSaved : {};
@@ -243,7 +243,7 @@ describe('The retired extra label property', () => {
       await pollInObsidian({
         input: { pluginId: PLUGIN_ID },
         async poll({ app, pluginId }): Promise<boolean> {
-          const saved: unknown = await app.plugins.getPlugin(pluginId)?.loadData();
+          const saved = await app.plugins.getPlugin(pluginId)?.loadData();
           return typeof saved === 'object' && saved !== null
             && Object.entries(saved).every(([key, value]) => key !== 'proposedTitlePropertyName' || value === null);
         },

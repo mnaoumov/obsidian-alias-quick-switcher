@@ -249,7 +249,7 @@ function escapeRegex(text: string): string {
  */
 function flattenValue(rawValue: unknown): string[] {
   if (Array.isArray(rawValue)) {
-    return rawValue.flatMap((element: unknown) => flattenValue(element));
+    return rawValue.flatMap((element) => flattenValue(element));
   }
 
   return typeof rawValue === 'string' || typeof rawValue === 'number' || typeof rawValue === 'boolean' ? [String(rawValue)] : [];

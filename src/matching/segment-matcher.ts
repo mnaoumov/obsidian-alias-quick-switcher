@@ -61,6 +61,13 @@ export enum LabelSourceKind {
   Alias = 'Alias',
 
   /**
+   * A name `Advanced Metadata Cache` builds from the user's common aliases, such as `Sasha Kovalenko` for a note holding
+   * `firstName: Alexander`. It is a guess rather than a name of the note, so it ranks below everything written about the
+   * note: see {@link MatchTier.LeafCommonAlias}. Only a file carries one, never a folder.
+   */
+  CommonAlias = 'CommonAlias',
+
+  /**
    * The display text a link pointing at the file was written with — `alpha` for `[alpha](bravo.md)` — as
    * `Advanced Metadata Cache`'s `Link texts` module reports it. Nobody declared it a name, so it ranks below
    * every name somebody did declare: see {@link MatchTier.LeafLinkText}.
@@ -114,9 +121,15 @@ export enum MatchTier {
   LeafLinkText = 3,
 
   /**
+   * The leaf matched only by a common alias. Below every other hit on the leaf because it is a guess: nobody wrote that
+   * name about this note. That also makes the matcher prefer anything written that the same query matches.
+   */
+  LeafCommonAlias = 4,
+
+  /**
    * The leaf matched nothing — only ancestors did.
    */
-  AncestorOnly = 4
+  AncestorOnly = 5
 }
 
 /**
@@ -142,9 +155,10 @@ export enum SegmentMatchMode {
  */
 enum LeafKind {
   Unmatched = 0,
-  LinkText = 1,
-  Alias = 2,
-  RealName = 3
+  CommonAlias = 1,
+  LinkText = 2,
+  Alias = 3,
+  RealName = 4
 }
 /* eslint-enable no-magic-numbers -- The numbers ARE the meaning here. */
 
@@ -153,6 +167,13 @@ enum LeafKind {
  */
 export interface AliasLabelSource {
   readonly kind: LabelSourceKind.Alias;
+}
+
+/**
+ * A label that is a name built from the user's common aliases.
+ */
+export interface CommonAliasLabelSource {
+  readonly kind: LabelSourceKind.CommonAlias;
 }
 
 /**
@@ -173,7 +194,7 @@ export interface Label {
 /**
  * Where one label came from.
  */
-export type LabelSource = AliasLabelSource | LinkTextLabelSource | PropertyLabelSource | RealNameLabelSource | TitleLabelSource;
+export type LabelSource = AliasLabelSource | CommonAliasLabelSource | LinkTextLabelSource | PropertyLabelSource | RealNameLabelSource | TitleLabelSource;
 
 /**
  * One way the end of the query stands unbroken in a name the leaf was given.
@@ -361,6 +382,11 @@ export interface TitleLabelSource {
 export const ALIAS_LABEL_SOURCE: AliasLabelSource = { kind: LabelSourceKind.Alias };
 
 /**
+ * The source of a label that is a common alias. Shared for the same reason as {@link ALIAS_LABEL_SOURCE}.
+ */
+export const COMMON_ALIAS_LABEL_SOURCE: CommonAliasLabelSource = { kind: LabelSourceKind.CommonAlias };
+
+/**
  * The source of a label that is a link text. Shared for the same reason as {@link ALIAS_LABEL_SOURCE}.
  */
 export const LINK_TEXT_LABEL_SOURCE: LinkTextLabelSource = { kind: LabelSourceKind.LinkText };
@@ -378,7 +404,7 @@ export const TITLE_LABEL_SOURCE: TitleLabelSource = { kind: LabelSourceKind.Titl
 /**
  * How many members {@link LeafKind} has, used to pack it into a state key.
  */
-const LEAF_KIND_COUNT = 4;
+const LEAF_KIND_COUNT = 5;
 
 /**
  * How many values a boolean packs into, used to fold one into a state key.
@@ -542,7 +568,7 @@ class PathMatcher {
     // Best tier first, so the comparison below is exercised in both directions rather than only ever
     // improving. Which order the states are visited in must not change the answer — the comparison is what
     // decides, not the enumeration.
-    for (const leafKind of [LeafKind.RealName, LeafKind.Alias, LeafKind.LinkText, LeafKind.Unmatched]) {
+    for (const leafKind of [LeafKind.RealName, LeafKind.Alias, LeafKind.LinkText, LeafKind.CommonAlias, LeafKind.Unmatched]) {
       for (const wasAncestorAliasUsed of [false, true]) {
         for (let pendingSkipCount = 0; pendingSkipCount <= this.positionCount; pendingSkipCount++) {
           const value = this.states.get(this.buildStateKey({
@@ -579,7 +605,7 @@ class PathMatcher {
    * Emits every transition out of one cell, for each way that cell can currently be reached.
    */
   private expand(tokenIndex: number, positionIndex: number): void {
-    for (const leafKind of [LeafKind.Unmatched, LeafKind.LinkText, LeafKind.Alias, LeafKind.RealName]) {
+    for (const leafKind of [LeafKind.Unmatched, LeafKind.CommonAlias, LeafKind.LinkText, LeafKind.Alias, LeafKind.RealName]) {
       for (const wasAncestorAliasUsed of [false, true]) {
         for (let pendingSkipCount = 0; pendingSkipCount <= positionIndex; pendingSkipCount++) {
           const value = this.states.get(this.buildStateKey({
@@ -724,7 +750,7 @@ export function checkIsAliasLike(source: LabelSource): boolean {
 
 /**
  * Finds every way the end of the query stands unbroken in a name the leaf was GIVEN: its real name, an alias or a title,
- * but not a link text.
+ * but neither a link text nor a common alias.
  *
  * {@link matchPath} cannot answer this from the one match it keeps. It prefers the outermost position and the better tier
  * to the better name, so `project plan` over `Projects/Project plan` comes back as the folder plus `plan`, and a query
@@ -736,7 +762,7 @@ export function checkIsAliasLike(source: LabelSource): boolean {
 export function matchLeafNames(params: MatchLeafNamesParams): LeafNameMatch[] {
   const { mode, positions, tokens } = params;
   const isEmojiInsensitive = tokens.every((token) => !hasEmoji(token.text));
-  const names = ensureNonNullable(positions.at(-1), 'A candidate has a leaf').labels.filter(({ source }) => source.kind !== LabelSourceKind.LinkText);
+  const names = ensureNonNullable(positions.at(-1), 'A candidate has a leaf').labels.filter(({ source }) => checkIsGivenName(source));
   const matches: LeafNameMatch[] = [];
 
   // A name takes tokens joined by whitespace only, so the run cannot reach back over the last slash.
@@ -814,6 +840,16 @@ export function tokenizeQuery(query: string): QueryToken[] {
 
   flush(false);
   return tokens;
+}
+
+/**
+ * Whether a label is a name the note was GIVEN, rather than what another note calls it or a guess.
+ *
+ * @param source - Where the label came from.
+ * @returns Whether it is neither a link text nor a common alias.
+ */
+function checkIsGivenName(source: LabelSource): boolean {
+  return source.kind !== LabelSourceKind.LinkText && source.kind !== LabelSourceKind.CommonAlias;
 }
 
 /**
@@ -969,9 +1005,9 @@ function remapRanges(ranges: readonly MatchRange[], stripped: StrippedLabel): Ma
 /**
  * Turns the source of the label that satisfied the leaf into the leaf kind the tier is computed from.
  *
- * A title still reads as an alias here, which is the promise {@link checkIsAliasLike} keeps. A link text is
- * the one source that gets a kind of its own, because it is the one that ranks differently. On an ANCESTOR it
- * needs no such care: it counts as an alias there, since folder notes are reached by link texts rarely enough
+ * A title still reads as an alias here, which is the promise {@link checkIsAliasLike} keeps. A link text and a common
+ * alias get a kind of their own, because they rank differently. A folder carries no common alias, and a link text on an
+ * ANCESTOR needs no such care: it counts as an alias there, since folder notes are reached by link texts rarely enough
  * that a fifth dimension of DP state would buy nothing anyone could see.
  *
  * @param source - Where the leaf's label came from.
@@ -980,6 +1016,10 @@ function remapRanges(ranges: readonly MatchRange[], stripped: StrippedLabel): Ma
 function resolveLeafKind(source: LabelSource): LeafKind {
   if (source.kind === LabelSourceKind.RealName) {
     return LeafKind.RealName;
+  }
+
+  if (source.kind === LabelSourceKind.CommonAlias) {
+    return LeafKind.CommonAlias;
   }
 
   return source.kind === LabelSourceKind.LinkText ? LeafKind.LinkText : LeafKind.Alias;
@@ -998,6 +1038,10 @@ function resolveTier(leafKind: LeafKind, wasAncestorAliasUsed: boolean): MatchTi
   // value outside the type to arrive here — an exhaustiveness guard would be a branch nothing can take.
   if (leafKind === LeafKind.Unmatched) {
     return MatchTier.AncestorOnly;
+  }
+
+  if (leafKind === LeafKind.CommonAlias) {
+    return MatchTier.LeafCommonAlias;
   }
 
   if (leafKind === LeafKind.LinkText) {

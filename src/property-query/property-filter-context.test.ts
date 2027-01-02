@@ -34,6 +34,12 @@ describe('createPropertyFilterContext', () => {
     expect(createContext().getLinkTargetNames(trip(), 'location')).toStrictEqual(['Kyiv City', 'Київ']);
   });
 
+  it('should not name a link\'s target by a common alias, which is only a guess', () => {
+    const labelIndex = createLabelIndex();
+    labelIndex.setCommonAliasNamesReader(() => [{ names: ['Capital'], path: 'Kyiv City.md' }]);
+    expect(createPropertyFilterContext(app, labelIndex).getLinkTargetNames(trip(), 'location')).toStrictEqual(['Kyiv City', 'Київ']);
+  });
+
   it('should name the targets of a list\'s links, skipping one that resolves to nothing', () => {
     expect(createContext().getLinkTargetNames(trip(), 'stops')).toStrictEqual(['Lviv']);
   });
@@ -54,7 +60,11 @@ describe('createPropertyFilterContext', () => {
 });
 
 function createContext(): ReturnType<typeof createPropertyFilterContext> {
-  return createPropertyFilterContext(app, new LabelIndex({ app, folderNoteConfig: resolveFolderNoteConfig({ app }), titlePropertyNames: [] }));
+  return createPropertyFilterContext(app, createLabelIndex());
+}
+
+function createLabelIndex(): LabelIndex {
+  return new LabelIndex({ app, folderNoteConfig: resolveFolderNoteConfig({ app }), titlePropertyNames: [] });
 }
 
 function trip(): object & ReturnType<AppOriginal['vault']['getFileByPath']> {

@@ -170,8 +170,8 @@ export function createCandidateComparator(params: CreateCandidateComparatorParam
  *    that note, so use never pushes it down. An alias or a title counts only when the ranking mode already puts the file
  *    first, because a rarely opened note would otherwise RISE above the used ones by an alias it happens to have.
  * 2. The used files, most used first. A tie falls back to the ranking mode. Only a file whose given name holds the query
- *    unbroken is lifted: a hit on a folder alone would lift whichever note of that folder was opened last, and a link text
- *    or scattered letters are too loose a match to stand above a good one.
+ *    unbroken is lifted: a hit on a folder alone would lift whichever note of that folder was opened last, and a link text,
+ *    a common alias or scattered letters are too loose a match to stand above a good one.
  * 3. Everything else, in the ranking mode's order.
  *
  * Split into groups rather than folded into the comparator, because the used files are a handful and the rest may be

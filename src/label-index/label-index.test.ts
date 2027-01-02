@@ -19,6 +19,7 @@ import type { Label } from '../matching/segment-matcher.ts';
 
 import {
   ALIAS_LABEL_SOURCE,
+  COMMON_ALIAS_LABEL_SOURCE,
   LabelSourceKind,
   LINK_TEXT_LABEL_SOURCE,
   REAL_NAME_LABEL_SOURCE,
@@ -135,6 +136,49 @@ describe('setTitlesReader', () => {
     titles = ['Quebec Romeo'];
     labelIndex.setTitlesReader(reader);
     expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf'), { source: TITLE_LABEL_SOURCE, text: 'Quebec Romeo' }]);
+  });
+});
+
+describe('recheckTitles', () => {
+  it('should read each title again, and build the labels of a file again only when its titles changed', () => {
+    let title = 'Romeo Quebec';
+    labelIndex.setTitlesReader((target) => [target.path === 'Alpha/Bravo/Golf.md' ? 'Kilo' : title]);
+    const unchangedLabels = labelsOfFile('Alpha/Bravo/Golf.md');
+    expect(labelsOfFile('Alpha/Bravo/Charlie.md')).toContainEqual({ source: TITLE_LABEL_SOURCE, text: 'Romeo Quebec' });
+
+    title = 'Quebec Romeo';
+    expect(labelsOfFile('Alpha/Bravo/Charlie.md')).toContainEqual({ source: TITLE_LABEL_SOURCE, text: 'Romeo Quebec' });
+
+    labelIndex.recheckTitles();
+
+    expect(labelsOfFile('Alpha/Bravo/Charlie.md')).toContainEqual({ source: TITLE_LABEL_SOURCE, text: 'Quebec Romeo' });
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toBe(unchangedLabels);
+  });
+});
+
+describe('getCommonAliasLabels', () => {
+  it('should answer nothing while there is nowhere to read them from', () => {
+    expect(labelIndex.getCommonAliasLabels(app.vault.getFiles()).size).toBe(0);
+  });
+
+  it('should ask for all files at once, and keep the guesses out of what the file is called', () => {
+    const askedPaths: string[][] = [];
+    labelIndex.setCommonAliasNamesReader((files) => {
+      askedPaths.push(files.map(({ path }) => path));
+      return [{ names: ['Nell Kovalenko', 'Helen Kovalenko'], path: 'Alpha/Bravo/Golf.md' }];
+    });
+
+    const files = app.vault.getFiles();
+    const labelsByPath = labelIndex.getCommonAliasLabels(files);
+
+    expect(askedPaths).toStrictEqual([files.map(({ path }) => path)]);
+    expect([...labelsByPath]).toStrictEqual([
+      ['Alpha/Bravo/Golf.md', [
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Nell Kovalenko' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Helen Kovalenko' }
+      ]]
+    ]);
+    expect(labelsOfFile('Alpha/Bravo/Golf.md')).toStrictEqual([realNameLabel('Golf')]);
   });
 });
 

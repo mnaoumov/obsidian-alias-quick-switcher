@@ -24,6 +24,7 @@ import type {
   UsageRankedCandidate
 } from '../matching/ranking.ts';
 import type {
+  Label,
   LabelSource,
   PathMatch,
   PathPosition,
@@ -192,6 +193,13 @@ interface AliasQuickSwitcherModalConstructorParams {
  */
 interface Candidate {
   /**
+   * The names the user's common aliases give this candidate, lower-cased and joined, for the pre-filter. Apart from
+   * {@link Candidate.haystack}, because they are guesses, and an excluded word must not drop a note by a guess. Empty for
+   * nearly every candidate.
+   */
+  readonly commonAliasHaystack: string;
+
+  /**
    * The path as the SECOND LINE shows it — the real path with the markdown extension dropped, the way
    * Obsidian drops it everywhere else, and kept on any other file type where it is load-bearing.
    * Distinct from {@link Candidate.path}, which is what a pick opens, and from
@@ -200,7 +208,7 @@ interface Candidate {
   readonly displayPath: string;
 
   /**
-   * Every name this candidate answers to, lower-cased and joined, for the pre-filter.
+   * Every name written for this candidate, lower-cased and joined, for the pre-filter and the excluded words.
    */
   readonly haystack: string;
 
@@ -498,8 +506,11 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
 
     // Asked for by type rather than filtered out of `getAllLoadedFiles()`, so neither loop carries a
     // "this is not the other kind" guard that nothing can ever take.
-    for (const file of this.app.vault.getFiles()) {
-      const candidate = this.buildFileCandidate(file);
+    const files = this.app.vault.getFiles();
+    const commonAliasLabelsByPath = this.labelIndex.getCommonAliasLabels(files);
+
+    for (const file of files) {
+      const candidate = this.buildFileCandidate(file, commonAliasLabelsByPath.get(file.path) ?? []);
 
       if (candidate) {
         candidates.push(candidate);
@@ -519,7 +530,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     return candidates;
   }
 
-  private buildFileCandidate(file: TFile): Candidate | null {
+  private buildFileCandidate(file: TFile, commonAliasLabels: readonly Label[]): Candidate | null {
     if (this.excludedPaths.isPathIgnored(file.path)) {
       return null;
     }
@@ -528,14 +539,17 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
       return null;
     }
 
-    const positions = [...this.buildAncestorPositions(file), { labels: this.labelIndex.getFileLabels(file) }];
+    const ancestorPositions = this.buildAncestorPositions(file);
+    const writtenLabels = this.labelIndex.getFileLabels(file);
+    const positions = [...ancestorPositions, { labels: [...writtenLabels, ...commonAliasLabels] }];
     const plainPath = buildPlainPath(positions);
     return {
+      commonAliasHaystack: joinTexts(commonAliasLabels.map((label) => label.text)),
       // A note's extension is noise the built-in never shows; any other file's is what tells the user
       // what they are about to open, so it stays. `plainPath` is already the path minus the extension —
       // its leaf position is the file's basename — which is what makes this a choice rather than a strip.
       displayPath: file.extension === MARKDOWN_FILE_EXTENSION ? plainPath : file.path,
-      haystack: buildHaystack(file.path, positions),
+      haystack: buildHaystack(file.path, [...ancestorPositions, { labels: writtenLabels }]),
       isFolder: false,
       openTarget: file,
       path: file.path,
@@ -560,6 +574,8 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
 
     const positions = [...this.buildAncestorPositions(folder), { labels: this.labelIndex.getFolderLabels(folder) }];
     return {
+      // The folder note's own row offers them. On a folder they would lift every note inside it by a guess.
+      commonAliasHaystack: '',
       // A folder has no extension to drop, so the two are the same string.
       displayPath: folder.path,
       haystack: buildHaystack(folder.path, positions),
@@ -691,7 +707,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
     const matchedLast: MatchedSuggestion[] = [];
 
     for (const candidate of candidates) {
-      if (!checkHaystack(candidate.haystack, tokens, mode)) {
+      if (!checkHaystack(candidate, tokens, mode)) {
         continue;
       }
 
@@ -824,7 +840,7 @@ export class AliasQuickSwitcherModal extends SuggestModal<SwitcherRow> {
 
 function buildHaystack(path: string, positions: readonly PathPosition[]): string {
   const labelTexts = positions.flatMap((position) => position.labels.map((label) => label.text));
-  return [path, ...labelTexts].join('\n').toLowerCase();
+  return joinTexts([path, ...labelTexts]);
 }
 
 /**
@@ -872,7 +888,11 @@ function buildSourceFlair(source: LabelSource): null | SourceFlair {
     return { ariaLabel: 'Link text', iconId: LINK_TEXT_FLAIR_ICON_ID };
   }
 
-  // The property glyph, because properties are what the name comes from. The provider does not say which ones.
+  // The property glyph for both, because properties are what the name comes from. The provider does not say which ones.
+  if (source.kind === LabelSourceKind.CommonAlias) {
+    return { ariaLabel: 'Name from common aliases', iconId: PROPERTY_FLAIR_ICON_ID };
+  }
+
   if (source.kind === LabelSourceKind.Title) {
     return { ariaLabel: 'Name from properties', iconId: PROPERTY_FLAIR_ICON_ID };
   }
@@ -884,16 +904,20 @@ function buildSourceFlair(source: LabelSource): null | SourceFlair {
  * Rejects a candidate the query cannot possibly match, before the far more expensive walk runs.
  *
  * Sound rather than merely fast: every query token must be consumed by exactly one position, and a token
- * consumed by a position appears inside one of that position's labels — which are all in the haystack. So
- * a candidate rejected here could not have matched.
+ * consumed by a position appears inside one of that position's labels — which are all in one of the two
+ * haystacks. So a candidate rejected here could not have matched.
  *
- * @param haystack - The candidate's haystack.
+ * @param candidate - The candidate.
  * @param tokens - The tokenized query.
  * @param mode - The per-segment match rule, which decides what "appears inside" means.
  * @returns `true` when the candidate is worth walking.
  */
-function checkHaystack(haystack: string, tokens: readonly QueryToken[], mode: SegmentMatchMode): boolean {
-  return tokens.every((token) => mode === SegmentMatchMode.Fuzzy ? checkSubsequence(haystack, token.text) : haystack.includes(token.text));
+function checkHaystack(candidate: Candidate, tokens: readonly QueryToken[], mode: SegmentMatchMode): boolean {
+  function checkToken(haystack: string, text: string): boolean {
+    return mode === SegmentMatchMode.Fuzzy ? checkSubsequence(haystack, text) : haystack.includes(text);
+  }
+
+  return tokens.every(({ text }) => checkToken(candidate.haystack, text) || checkToken(candidate.commonAliasHaystack, text));
 }
 
 /**
@@ -1010,6 +1034,10 @@ function deduplicateByOpenTarget(suggestions: readonly MatchedSuggestion[]): Sug
   }
 
   return result;
+}
+
+function joinTexts(texts: readonly string[]): string {
+  return texts.join('\n').toLowerCase();
 }
 
 /**

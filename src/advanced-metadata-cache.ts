@@ -30,6 +30,18 @@ export const ADVANCED_METADATA_CACHE_PLUGIN_NAME = 'Advanced Metadata Cache';
 export const ADVANCED_METADATA_CACHE_API_VERSION_RANGE = '^1';
 
 /**
+ * What the COMMON ALIASES need — their read, and the signal that the titles or they changed for a reason no note tells.
+ * Both are published since contract `1.18.0`.
+ *
+ * Watched apart from the titles for the same reason as the link texts below: an older provider simply does not offer it,
+ * the ref stays `null`, and the switcher finds nobody by a common alias instead of refusing to run.
+ */
+export const ADVANCED_METADATA_CACHE_COMMON_ALIASES_API_CONTRACT: TypedApiContract<AdvancedMetadataCacheCommonAliasesApi> = {
+  getCommonAliasNames: ADVANCED_METADATA_CACHE_API_CONTRACT.getCommonAliasNames,
+  onTitlesChanged: ADVANCED_METADATA_CACHE_API_CONTRACT.onTitlesChanged
+};
+
+/**
  * What the LABEL INDEX needs — the two title reads, published since contract `1.0.0`.
  *
  * Supplied to `watchPluginApi` as the consumer's own contract, which wins over the provider's, so the index
@@ -63,6 +75,11 @@ export const ADVANCED_METADATA_CACHE_LINK_TEXTS_API_CONTRACT: TypedApiContract<A
 export const ADVANCED_METADATA_CACHE_MIGRATION_API_CONTRACT: TypedApiContract<AdvancedMetadataCacheMigrationApi> = {
   migrateSettings: ADVANCED_METADATA_CACHE_API_CONTRACT.migrateSettings
 };
+
+/**
+ * The slice of `Advanced Metadata Cache`'s public API the label index reads common aliases through.
+ */
+export type AdvancedMetadataCacheCommonAliasesApi = Pick<AdvancedMetadataCacheFullApi, 'getCommonAliasNames' | 'onTitlesChanged'>;
 
 /**
  * The slice of `Advanced Metadata Cache`'s public API the label index reads link texts through.

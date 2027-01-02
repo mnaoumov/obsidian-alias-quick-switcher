@@ -52,6 +52,17 @@ A note about a person can keep the first name and the last name in properties of
 
 Such a name ranks as an alias does. Its marker is the text glyph again, and the tooltip says `Name from properties`.
 
+## Short names, written once for the whole vault
+
+People get called by other forms of their name, and writing each form into each person's `aliases` is work that never ends. The module's **Common aliases** setting, in `Advanced Metadata Cache` 2.22.0 or later, holds groups of words that mean one name, one group per line: with `Romeo, Ron` there, `Ron Quebec` finds the note above too.
+
+Such a name is a guess, because the note does not say that this Romeo is ever called Ron. So it only helps you find the note:
+
+- It is used only when nothing written matches: not the note's path, an alias, a title or a link text. Under the default `Tiered` ranking its row also comes below the row of every note that something written does find.
+- The tooltip on its marker says `Name from common aliases`.
+- It does not count in a property term, and `-Ron` does not drop the note.
+- It names the note only, not its folder, so it never brings up the other notes in a person's folder.
+
 ## Turn it back off
 
 ```code-button

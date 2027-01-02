@@ -25,15 +25,22 @@ import type {
 import { resolveFolderNote } from '@mnaoumov/obsidian-lib/folder-note';
 import { parseFrontMatterAliases } from 'obsidian';
 
+import type { CommonAliasNames } from '../advanced-metadata-cache-api/api.d.ts';
 import type { Label } from '../matching/segment-matcher.ts';
 
 import {
   ALIAS_LABEL_SOURCE,
+  COMMON_ALIAS_LABEL_SOURCE,
   LabelSourceKind,
   LINK_TEXT_LABEL_SOURCE,
   REAL_NAME_LABEL_SOURCE,
   TITLE_LABEL_SOURCE
 } from '../matching/segment-matcher.ts';
+
+/**
+ * Reads the names the user's common aliases give many files at once: one entry for each file that has any.
+ */
+export type CommonAliasNamesReader = (files: readonly TFile[]) => readonly CommonAliasNames[];
 
 /**
  * Constructor parameters for {@link LabelIndex}.
@@ -93,6 +100,7 @@ interface FileLabelsEntry {
  */
 export class LabelIndex {
   private readonly app: App;
+  private commonAliasNamesReader: CommonAliasNamesReader | null = null;
   private readonly fileLabels = new Map<string, FileLabelsEntry>();
   private readonly folderLabels = new Map<string, readonly Label[]>();
   private folderNoteConfig: FolderNoteConfig;
@@ -114,6 +122,23 @@ export class LabelIndex {
   public clear(): void {
     this.fileLabels.clear();
     this.folderLabels.clear();
+  }
+
+  /**
+   * Names files by the user's common aliases.
+   *
+   * Kept out of {@link getFileLabels} because these names are guesses: whoever asks what a file is called must not get
+   * them, and the switcher, which offers them, adds them itself. Asked for many files at once and not memoized here,
+   * because the provider reads its settings once per call and memoizes each file itself.
+   *
+   * @param files - The files.
+   * @returns The labels of each file that has any, by path. A label may repeat one of the file's own.
+   */
+  public getCommonAliasLabels(files: readonly TFile[]): ReadonlyMap<string, readonly Label[]> {
+    return new Map((this.commonAliasNamesReader?.(files) ?? []).map(({ names, path }) => [
+      path,
+      names.map((name) => ({ source: COMMON_ALIAS_LABEL_SOURCE, text: name }))
+    ]));
   }
 
   /**
@@ -206,6 +231,17 @@ export class LabelIndex {
   }
 
   /**
+   * Has each remembered file's titles read and compared once before its answer is used again.
+   *
+   * For a change that touches no note, such as the name patterns of the titles' provider: the titles themselves are
+   * compared, one read per file, instead of building every label again.
+   */
+  public recheckTitles(): void {
+    this.titlesRevision++;
+    this.folderLabels.clear();
+  }
+
+  /**
    * Finds the folder note of a folder, using the setup this index already holds.
    *
    * Exposed because picking a folder in the switcher opens its folder note, and re-resolving the setup at
@@ -216,6 +252,15 @@ export class LabelIndex {
    */
   public resolveFolderNote(folder: TFolder): null | TFile {
     return resolveFolderNote({ app: this.app, config: this.folderNoteConfig, folder });
+  }
+
+  /**
+   * Sets where common aliases are read from.
+   *
+   * @param commonAliasNamesReader - The reader.
+   */
+  public setCommonAliasNamesReader(commonAliasNamesReader: CommonAliasNamesReader): void {
+    this.commonAliasNamesReader = commonAliasNamesReader;
   }
 
   /**
@@ -267,19 +312,13 @@ export class LabelIndex {
   }
 
   /**
-   * Sets where titles are read from, and has each remembered file's titles compared once before its answer is used
-   * again.
-   *
-   * The patterns that names are built by are the provider's settings, and it neither publishes them nor says when they
-   * change, so the titles themselves are compared: one read per file and switcher session, instead of building
-   * every label again.
+   * Sets where titles are read from, and has what is remembered checked against the new reader.
    *
    * @param titlesReader - The reader, or `null` to read no titles.
    */
   public setTitlesReader(titlesReader: null | TitlesReader): void {
     this.titlesReader = titlesReader;
-    this.titlesRevision++;
-    this.folderLabels.clear();
+    this.recheckTitles();
   }
 
   /**

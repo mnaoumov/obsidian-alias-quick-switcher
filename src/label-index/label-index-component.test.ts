@@ -20,11 +20,13 @@ import {
 
 import type { LinkText } from '../advanced-metadata-cache-api/api.d.ts';
 import type {
+  AdvancedMetadataCacheCommonAliasesApi,
   AdvancedMetadataCacheLinkTextsApi,
   AdvancedMetadataCacheTitlesApi
 } from '../advanced-metadata-cache.ts';
 
 import {
+  ADVANCED_METADATA_CACHE_COMMON_ALIASES_API_CONTRACT,
   ADVANCED_METADATA_CACHE_LINK_TEXTS_API_CONTRACT,
   ADVANCED_METADATA_CACHE_PLUGIN_ID,
   ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT
@@ -45,6 +47,11 @@ const VAULT_FILES: Record<string, string> = {
  */
 let app: AppOriginal;
 let appMock: App;
+
+/**
+ * The names `Advanced Metadata Cache` currently builds from the common aliases, by path.
+ */
+let commonAliasNamesByPath: Map<string, string[]>;
 let component: LabelIndexComponent;
 
 /**
@@ -66,11 +73,24 @@ let titlePropertyNames: string[];
  */
 let titlesByPath: Map<string, string[]>;
 
+/**
+ * Who listens to the change of titles that no note tells.
+ */
+let titlesListeners: ((paths: null) => void)[];
+
+/**
+ * The paths whose titles were read from the provider, in order.
+ */
+let titlesReadPaths: string[];
+
 beforeEach(() => {
   appMock = App.createConfigured__({ files: VAULT_FILES });
   app = appMock.asOriginalType__();
   titlePropertyNames = [];
   titlesByPath = new Map();
+  titlesListeners = [];
+  titlesReadPaths = [];
+  commonAliasNamesByPath = new Map();
   settings = new PluginSettings();
   linkTextsByPath = new Map();
   linkTextsListeners = [];
@@ -194,6 +214,81 @@ describe('LabelIndexComponent', () => {
     });
   });
 
+  describe('common aliases', () => {
+    it('should answer with what the provider builds, and with nothing once it unloads', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Nell Kovalenko']);
+      expect(commonAliasTexts()).toStrictEqual([]);
+
+      publishAdvancedMetadataCacheApi({ hasCommonAliases: true });
+      expect(commonAliasTexts()).toStrictEqual(['Nell Kovalenko']);
+
+      providerComponent.unload();
+      expect(commonAliasTexts()).toStrictEqual([]);
+    });
+
+    it('should answer with none for a provider too old to publish them, and still read its titles', () => {
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Nell Kovalenko']);
+      publishAdvancedMetadataCacheApi();
+      component.refresh();
+
+      expect(commonAliasTexts()).toStrictEqual([]);
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Romeo Quebec']);
+    });
+  });
+
+  describe('the signal that titles changed', () => {
+    it('should spare the read at each open, and bring the new titles without one', () => {
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      publishAdvancedMetadataCacheApi({ hasCommonAliases: true });
+      component.refresh();
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Romeo Quebec']);
+
+      component.refresh();
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Romeo Quebec']);
+      expect(titlesReadPaths).toStrictEqual(['Alpha/Bravo/Charlie.md']);
+
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Quebec Romeo']);
+      notifyTitlesChanged();
+
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Quebec Romeo']);
+    });
+
+    it('should read the titles again at each open while the provider is too old to send it', () => {
+      publishAdvancedMetadataCacheApi();
+      component.refresh();
+      fixtureFileLabelTexts();
+      component.refresh();
+      fixtureFileLabelTexts();
+
+      expect(titlesReadPaths).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Alpha/Bravo/Charlie.md']);
+    });
+
+    it('should drop the titles of a provider that unloaded, and follow it across a reload with one subscription', () => {
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Romeo Quebec']);
+      publishAdvancedMetadataCacheApi({ hasCommonAliases: true });
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Romeo Quebec']);
+
+      providerComponent.unload();
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo']);
+
+      // Changed while nobody listened, which is why the reload itself has the titles read again.
+      titlesByPath.set('Alpha/Bravo/Charlie.md', ['Quebec Romeo']);
+      publishAdvancedMetadataCacheApi({ hasCommonAliases: true });
+      expect(titlesListeners).toHaveLength(1);
+      expect(fixtureFileLabelTexts()).toStrictEqual(['Charlie', 'Echo', 'Quebec Romeo']);
+    });
+
+    it('should end its subscription once unloaded', () => {
+      publishAdvancedMetadataCacheApi({ hasCommonAliases: true });
+      expect(titlesListeners).toHaveLength(1);
+
+      component.unload();
+
+      expect(titlesListeners).toHaveLength(0);
+    });
+  });
+
   describe('link texts', () => {
     it('should name a file by the texts links to it are written with, after its aliases, without repeats', () => {
       // `Echo` is already an alias, and the provider does not subtract aliases, so the index drops the repeat.
@@ -278,8 +373,19 @@ describe('LabelIndexComponent', () => {
   });
 });
 
+interface PublishAdvancedMetadataCacheApiOptions {
+  /**
+   * Whether the provider is at contract `1.18.0`, the first with the common aliases and the titles' change signal.
+   */
+  readonly hasCommonAliases?: boolean;
+}
+
 interface PublishLinkTextsApiOptions {
   readonly isModuleOff?: boolean;
+}
+
+function commonAliasTexts(): string[] {
+  return [...component.labelIndex.getCommonAliasLabels(app.vault.getFiles()).values()].flat().map((label) => label.text);
 }
 
 function fixtureFile(): ReturnType<AppOriginal['vault']['getFileByPath']> {
@@ -307,22 +413,65 @@ function notifyLinkTextsChanged(targetPaths: null | readonly string[]): void {
   }
 }
 
+function notifyTitlesChanged(): void {
+  for (const listener of titlesListeners) {
+    listener(null);
+  }
+}
+
 /**
- * Publishes a stand-in for `Advanced Metadata Cache`'s API, answering from {@link titlePropertyNames} and
- * {@link titlesByPath} at call time.
+ * Publishes a stand-in for `Advanced Metadata Cache`'s API, answering from {@link titlePropertyNames},
+ * {@link titlesByPath} and {@link commonAliasNamesByPath} at call time. Its subscriptions end with the provider, the way
+ * a real plugin's listeners go when it unloads.
  */
-function publishAdvancedMetadataCacheApi(): void {
+function publishAdvancedMetadataCacheApi(options: PublishAdvancedMetadataCacheApiOptions = {}): void {
   providerComponent = new Component();
   providerComponent.load();
-  publishPluginApi<AdvancedMetadataCacheTitlesApi>({
+  providerComponent.register(() => {
+    titlesListeners.length = 0;
+  });
+
+  const plugin = castTo<PluginOriginal>({ manifest: { id: ADVANCED_METADATA_CACHE_PLUGIN_ID } });
+  const titlesApi: AdvancedMetadataCacheTitlesApi = {
+    getTitlePropertyNames: (): string[] => [...titlePropertyNames],
+    getTitles: (pathOrFile): string[] => {
+      const path = toPath(pathOrFile);
+      titlesReadPaths.push(path);
+      return titlesByPath.get(path) ?? [];
+    }
+  };
+
+  if (!options.hasCommonAliases) {
+    publishPluginApi<AdvancedMetadataCacheTitlesApi>({
+      api: titlesApi,
+      apiVersion: '1.0.0',
+      component: providerComponent,
+      contract: ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT,
+      plugin
+    });
+    return;
+  }
+
+  publishPluginApi<AdvancedMetadataCacheCommonAliasesApi & AdvancedMetadataCacheTitlesApi>({
     api: {
-      getTitlePropertyNames: (): string[] => [...titlePropertyNames],
-      getTitles: (pathOrFile): string[] => titlesByPath.get(typeof pathOrFile === 'string' ? pathOrFile : pathOrFile.path) ?? []
+      ...titlesApi,
+      getCommonAliasNames: (pathsOrFiles) =>
+        pathsOrFiles.flatMap((pathOrFile) => {
+          const path = toPath(pathOrFile);
+          const names = commonAliasNamesByPath.get(path);
+          return names ? { names, path } : [];
+        }),
+      onTitlesChanged: (callback): () => void => {
+        titlesListeners.push(callback);
+        return (): void => {
+          titlesListeners = titlesListeners.filter((listener) => listener !== callback);
+        };
+      }
     },
-    apiVersion: '1.0.0',
+    apiVersion: '1.18.0',
     component: providerComponent,
-    contract: ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT,
-    plugin: castTo<PluginOriginal>({ manifest: { id: ADVANCED_METADATA_CACHE_PLUGIN_ID } })
+    contract: { ...ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT, ...ADVANCED_METADATA_CACHE_COMMON_ALIASES_API_CONTRACT },
+    plugin
   });
 }
 
@@ -361,6 +510,10 @@ function publishLinkTextsApi(options: PublishLinkTextsApiOptions = {}): void {
     contract: ADVANCED_METADATA_CACHE_LINK_TEXTS_API_CONTRACT,
     plugin: castTo<PluginOriginal>({ manifest: { id: ADVANCED_METADATA_CACHE_PLUGIN_ID } })
   });
+}
+
+function toPath(pathOrFile: string | TFile): string {
+  return typeof pathOrFile === 'string' ? pathOrFile : pathOrFile.path;
 }
 
 /**

@@ -13,9 +13,11 @@ import type {
 import {
   ALIAS_LABEL_SOURCE,
   checkIsAliasLike,
+  COMMON_ALIAS_LABEL_SOURCE,
   LabelMatchQuality,
   LabelSourceKind,
   LINK_TEXT_LABEL_SOURCE,
+  matchLeafNames,
   matchPath,
   MatchTier,
   REAL_NAME_LABEL_SOURCE,
@@ -46,6 +48,7 @@ describe('checkIsAliasLike', () => {
     [REAL_NAME_LABEL_SOURCE, false],
     [ALIAS_LABEL_SOURCE, true],
     [LINK_TEXT_LABEL_SOURCE, true],
+    [COMMON_ALIAS_LABEL_SOURCE, true],
     [{ kind: LabelSourceKind.Property, propertyName: 'title' } as const, true],
     [{ kind: LabelSourceKind.Title } as const, true]
   ])('should answer %o with %s', (source, expected) => {
@@ -201,6 +204,50 @@ describe('matchPath', () => {
   });
 
   /*
+   * A common alias is a guess, so it may find a note and never stand in for what is written about it: with the guess
+   * listed first, each of these queries still comes back with the written name that matches it.
+   */
+  describe('a label built from common aliases', () => {
+    const COMMON_ALIAS_LEAF: PathPosition = {
+      labels: [
+        { source: REAL_NAME_LABEL_SOURCE, text: 'Kovalenko Helen' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Nell Kovalenko' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Echo Foxtrot' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Golf Hotel' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'India People' },
+        { source: LINK_TEXT_LABEL_SOURCE, text: 'Echo' },
+        { source: ALIAS_LABEL_SOURCE, text: 'Golf' }
+      ]
+    };
+    const COMMON_ALIAS_POSITIONS = [buildPosition('People', 'Crowd'), COMMON_ALIAS_LEAF];
+
+    it.each([
+      ['Nell', MatchTier.LeafCommonAlias],
+      ['People/Nell', MatchTier.LeafCommonAlias],
+      ['Crowd Nell Kovalenko', MatchTier.LeafCommonAlias],
+      ['Echo Foxtrot', MatchTier.LeafCommonAlias],
+      ['Echo', MatchTier.LeafLinkText],
+      ['Golf', MatchTier.LeafAlias],
+      ['Kovalenko', MatchTier.RealNamesOnly],
+      ['People', MatchTier.AncestorOnly],
+      ['India People', MatchTier.LeafCommonAlias]
+    ])('should tier %s as %i', (query, tier) => {
+      expect(matchPath({ mode: SegmentMatchMode.Substring, positions: COMMON_ALIAS_POSITIONS, tokens: tokenizeQuery(query) })?.tier).toBe(tier);
+    });
+
+    it('should carry its source through to the position it satisfied', () => {
+      const match = matchPath({ mode: SegmentMatchMode.Substring, positions: COMMON_ALIAS_POSITIONS, tokens: tokenizeQuery('Nell') });
+      expect(match?.positions[1]?.source).toBe(COMMON_ALIAS_LABEL_SOURCE);
+      expect(match?.positions[1]?.label).toBe('Nell Kovalenko');
+    });
+
+    it('should be no name the note was given', () => {
+      expect(matchLeafNames({ mode: SegmentMatchMode.Substring, positions: COMMON_ALIAS_POSITIONS, tokens: tokenizeQuery('Nell') })).toStrictEqual([]);
+      expect(matchLeafNames({ mode: SegmentMatchMode.Substring, positions: COMMON_ALIAS_POSITIONS, tokens: tokenizeQuery('Golf') })).toHaveLength(1);
+    });
+  });
+
+  /*
    * A link text is the one source that ranks on its own: it is what some other note called the file, not a name
    * the file was given, so a leaf reached only by one sits below every leaf reached by an alias or a title.
    */
@@ -344,6 +391,7 @@ describe('matchPath', () => {
       expect(MatchTier.AncestorAlias).toBeLessThan(MatchTier.LeafAlias);
       expect(MatchTier.LeafAlias).toBeLessThan(MatchTier.LeafLinkText);
       expect(MatchTier.LeafLinkText).toBeLessThan(MatchTier.AncestorOnly);
+      expect(MatchTier.AncestorOnly).toBeLessThan(MatchTier.LeafCommonAlias);
     });
 
     it('should stay in the real-names tier when an alias was available but unused', () => {

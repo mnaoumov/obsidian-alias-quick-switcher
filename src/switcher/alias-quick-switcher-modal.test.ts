@@ -82,6 +82,11 @@ let settings: PluginSettings;
 let titlePropertyNames: string[];
 
 /**
+ * The names `Advanced Metadata Cache` would build from the common aliases, by path.
+ */
+let commonAliasNamesByPath: Map<string, string[]>;
+
+/**
  * The link texts `Advanced Metadata Cache` would answer with, by target path. Empty means no reader is installed,
  * which is what the index sees while the setting is off or the provider is older than contract `1.9.0`.
  */
@@ -112,6 +117,7 @@ beforeEach(async () => {
   app.workspace.getLeaf = vi.fn().mockReturnValue(castTo<WorkspaceLeaf>({ openFile: openFileMock }));
   settings = new PluginSettings();
   titlePropertyNames = [];
+  commonAliasNamesByPath = new Map();
   linkTextsByPath = new Map();
   titlesByPath = new Map();
   usageLevels = new Map();
@@ -276,6 +282,11 @@ describe('an excluded word', () => {
     expect(openTargetsFor('Alpha -Foxtrot')).not.toContain('Alpha/Bravo/Charlie.md');
   });
 
+  it('should not drop a candidate by a common alias, which is only a guess', () => {
+    commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Nell Kovalenko']);
+    expect(openTargetsFor('Charlie -Nell')).toStrictEqual(['Alpha/Bravo/Charlie.md']);
+  });
+
   it('should drop a candidate by a folder path holding a slash', () => {
     expect(openTargetsFor('Alpha -alpha/bravo')).toStrictEqual(['Alpha/Hotel/India.md']);
   });
@@ -367,6 +378,47 @@ describe('renderSuggestion', () => {
     expect(flairLabelsOf('Romeo Quebec')).toStrictEqual(['Name from properties']);
     expect(el.querySelector('.suggestion-title')?.textContent).toBe('Romeo Quebec');
     expect(el.querySelector('.suggestion-note')?.textContent).toBe('Alpha/Bravo/Charlie');
+  });
+
+  describe('a row reached by a common alias', () => {
+    it('should render the name alone over the real path, and say where it comes from', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Nell Kovalenko', 'Kovalenko Nell']);
+      const el = renderFirst('Nell Kovalenko');
+      expect(flairLabelsOf('Nell Kovalenko')).toStrictEqual(['Name from common aliases']);
+      expect(el.querySelector('.suggestion-title')?.textContent).toBe('Nell Kovalenko');
+      expect(el.querySelector('.suggestion-note')?.textContent).toBe('Alpha/Bravo/Charlie');
+    });
+
+    it('should list the note once, below the notes that answer to the same text in writing', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Bravo.md', ['Echo Kovalenko', 'Kovalenko Echo']);
+      linkTextsByPath.set('Alpha/Hotel/India.md', ['My Echo']);
+      expect(openTargetsFor('Echo')).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Alpha/Hotel/India.md', 'Alpha/Bravo/Bravo.md']);
+    });
+
+    it('should list it below the notes of a folder whose real name matches', () => {
+      commonAliasNamesByPath.set('Archive/Old Note.md', ['Hotel Kovalenko']);
+      expect(openTargetsFor('Hotel')).toStrictEqual(['Alpha/Hotel/India.md', 'Archive/Old Note.md']);
+    });
+
+    it('should show what is written in the note when that matches too', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Echo Kovalenko']);
+      expect(flairLabelsOf('Echo')).toStrictEqual(['Alias']);
+    });
+
+    it('should find the note under fuzzy matching, and by a path through its folder', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Nell Kovalenko']);
+      expect(openTargetsFor('Delta/Nell')).toStrictEqual(['Alpha/Bravo/Charlie.md']);
+      expect(openTargetsFor('nkv')).toStrictEqual([]);
+
+      settings.segmentMatchMode = SegmentMatchMode.Fuzzy;
+      expect(openTargetsFor('nkv')).toStrictEqual(['Alpha/Bravo/Charlie.md']);
+    });
+
+    it('should find a folder note by it, and none of the other notes of that folder', () => {
+      commonAliasNamesByPath.set('Alpha/Bravo/Bravo.md', ['Nell Kovalenko']);
+      expect(openTargetsFor('Nell')).toStrictEqual(['Alpha/Bravo/Bravo.md']);
+      expect(suggestionsFor('Nell')[0]?.candidate.isFolder).toBe(false);
+    });
   });
 
   describe('a row reached by a link text', () => {
@@ -598,6 +650,12 @@ describe('the used notes', () => {
     expect(openTargetsFor('A')[0]).toBe('Alpha/Hotel/India.md');
   });
 
+  it('should not lift a used note found only by a common alias', () => {
+    commonAliasNamesByPath.set('Alpha/Hotel/India.md', ['Echo Kovalenko']);
+    usageLevels = new Map([['Alpha/Hotel/India.md', 0]]);
+    expect(openTargetsFor('Echo')).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Alpha/Hotel/India.md']);
+  });
+
   it('should lift a folder by the use of its folder note, and offer that note once', () => {
     const query = 'l';
     expect(suggestionsFor(query)[0]?.path).not.toBe('Alpha/Bravo');
@@ -822,6 +880,12 @@ function createModal(): AliasQuickSwitcherModal {
   });
 
   labelIndex.setTitlesReader((file) => titlesByPath.get(file.path) ?? []);
+  labelIndex.setCommonAliasNamesReader((files) =>
+    files.flatMap(({ path }) => {
+      const names = commonAliasNamesByPath.get(path);
+      return names ? { names, path } : [];
+    })
+  );
 
   if (linkTextsByPath.size > 0) {
     labelIndex.setLinkTextsReader((file) => linkTextsByPath.get(file.path) ?? []);

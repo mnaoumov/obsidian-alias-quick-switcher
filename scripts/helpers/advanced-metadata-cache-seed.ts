@@ -31,11 +31,12 @@ export const ADVANCED_METADATA_CACHE_PLUGIN_ID = 'advanced-metadata-cache';
  * once it opts in, while `2.4.0` wrote a journal note under `Plugin data/` into every vault, which Obsidian's own
  * switcher then listed under a random device id. The contract has to be `1.9.0` or later too (plugin `2.4.0`), for
  * `getLinkTexts` and `onLinkTextsChanged`, with the `Link texts` module on by default, so the link-text suites drive
- * the real index; it also carries `getTitlePropertyNames` and the `migrateSettings` handover, so the retired
+ * the real index, and `1.18.0` or later (plugin `2.22.0`) for the common aliases and the titles' change signal. It
+ * also carries `getTitlePropertyNames` and the `migrateSettings` handover, so the retired
  * setting's offer is driven against the real dialog. The provider's `@mnaoumov/obsidian-lib` must keep the plugin-API
  * registry where this plugin's copy looks for it, or the dependency gate never opens.
  */
-export const ADVANCED_METADATA_CACHE_VERSION = '2.20.0';
+export const ADVANCED_METADATA_CACHE_VERSION = '2.22.0';
 
 /**
  * The repository publishing that release.

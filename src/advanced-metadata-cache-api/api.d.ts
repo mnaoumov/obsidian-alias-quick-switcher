@@ -12,7 +12,7 @@
  *   plugin's own belongs on an Obsidian function, and each has a replacement on the published API below.
  * - **A published API.** {@link AdvancedMetadataCacheApi} is published through the plugin registry
  *   under the plugin id `advanced-metadata-cache` and carries a contract version of its own. It
- *   answers what the `Titles`, `Headings`, `Properties`, `Unlinked mentions`, `Link texts` and `Code block links` modules know, which core has no
+ *   answers what the `Titles`, `Headings`, `Properties`, `Unlinked mentions`, `Link texts`, `Code block links`, `Tags`, `External links`, `HTML` and `Block metadata` modules know, which core has no
  *   method for, and
  *   since contract `1.3.0` every extra the `Backlinks` and `Names` modules offer beyond the core call.
  *
@@ -31,16 +31,61 @@
  */
 
 import type {
+  CachedMetadata,
+  Pos,
   Reference,
   ReferenceCache,
   TFile
 } from 'obsidian';
+
+/** A parser receives the original file and its unchanged content. */
+export interface MetadataParserContext {
+  /** The file being indexed. */
+  readonly file: TFile;
+  /** The original content; positions in returned metadata must address this text. */
+  readonly content: string;
+}
+
+/** Returns metadata for the original content, or `null` to decline this file. */
+export type MetadataParser = (context: MetadataParserContext) => CachedMetadata | null | Promise<CachedMetadata | null>;
 
 /**
  * This plugin's API, published through the `@mnaoumov/obsidian-lib` plugin registry under the plugin id
  * `advanced-metadata-cache`.
  */
 export interface AdvancedMetadataCacheApi {
+  /**
+   * Reads cached HTML blocks and lexical tag candidates. `null` means the module is off, not built,
+   * or this note is awaiting its metadata event; an empty array is a completed scan with no candidates.
+   * Inline candidates are not a complete Markdown token index. See `docs/html.md` for limitations.
+   *
+   * @param pathOrFile - A note or its vault-relative path.
+   * @returns Detached source ranges, or `null` when unknown.
+   */
+  getHtmlRanges(pathOrFile: string | TFile): HtmlRange[] | null;
+  /**
+   * Waits for startup reconciliation before reading HTML candidates. A pending edit still answers `null`.
+   *
+   * @param pathOrFile - A note or its vault-relative path.
+   * @returns Detached source ranges, or `null` when unknown.
+   */
+  getHtmlRangesSafe(pathOrFile: string | TFile): Promise<HtmlRange[] | null>;
+  /**
+   * Validates indexed opening tags with Obsidian's current sanitizer, shared across consumers.
+   * Unknown native HTML and sanitizer changes are independent findings; custom elements are not unknown
+   * solely because they contain a hyphen. SVG/MathML candidates use their namespace context.
+   *
+   * @param pathOrFile - A note or its vault-relative path.
+   * @returns Candidate diagnostics; `null` when ranges are unknown.
+   */
+  getHtmlDiagnostics(pathOrFile: string | TFile): HtmlDiagnostic[] | null;
+  /**
+   * Waits for startup reconciliation before validating HTML candidates.
+   *
+   * @param pathOrFile - A note or its vault-relative path.
+   * @returns Candidate diagnostics; `null` when ranges are unknown.
+   */
+  getHtmlDiagnosticsSafe(pathOrFile: string | TFile): Promise<HtmlDiagnostic[] | null>;
   /**
    * Reads a note's backlinks from the `Backlinks` module's cache — the answer the patched
    * `app.metadataCache.getBacklinksForFile()` gives, reachable by path as well as by file.
@@ -80,6 +125,63 @@ export interface AdvancedMetadataCacheApi {
   getBacklinksForFileSafe(pathOrFile: string | TFile): Promise<CustomArrayDict<Reference> | null>;
 
   /**
+   * Lists the metadata fences of a note: fenced code blocks of the language `advanced-metadata-cache`, whose YAML
+   * describes one block of the note the way frontmatter describes the whole note.
+   *
+   * A fence describes the nearest section BEFORE it that is not itself a metadata fence, given as
+   * {@link BlockMetadata.target}. Placed right under a heading it describes that heading and its section, with no block
+   * id needed; consecutive fences describe the same section. While the module is on, a quoted `[[link]]` value counts as a
+   * link through the `Code block links` module, as it does in frontmatter. Only top-level fences are read: Obsidian lists a fence
+   * inside a list item or a quote as part of that block.
+   *
+   * Answers as things stand: at startup, before the module has read the notes, it may answer with too little; use
+   * {@link AdvancedMetadataCacheApi.getBlockMetadataSafe} when that matters.
+   *
+   * Added in contract `1.16.0`.
+   *
+   * @param pathOrFile - The vault-relative path of a note, or the note itself.
+   * @returns The fences, in the order they appear in the note; empty for a note with none and for a path no note
+   *   answers to. `null` while the `Block metadata` module is off.
+   */
+  getBlockMetadata(pathOrFile: string | TFile): BlockMetadata[] | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getBlockMetadata}, once the module has read every note at startup.
+   *
+   * Added in contract `1.16.0`.
+   *
+   * @param pathOrFile - The vault-relative path of a note, or the note itself.
+   * @returns The fences; `null` while the `Block metadata` module is off.
+   */
+  getBlockMetadataSafe(pathOrFile: string | TFile): Promise<BlockMetadata[] | null>;
+
+  /**
+   * Finds every metadata fence in the vault that names a property, and holds a value when one is asked for: "which
+   * headings are `status: done`", without reading every note.
+   *
+   * The name is matched exactly. A value is matched exactly against a scalar's string form (`3`, `true`) or against
+   * each scalar member of a list, as the `Properties` module matches frontmatter; `null` and a mapping match no value.
+   *
+   * Added in contract `1.16.0`.
+   *
+   * @param propertyName - The property name.
+   * @param value - The value. Omitted, any value matches, `null` included.
+   * @returns The matching fences with their notes' paths, by path in code-unit order, then in note order. `null` while
+   *   the `Block metadata` module is off.
+   */
+  getBlockMetadataWithProperty(propertyName: string, value?: string): BlockMetadataMatch[] | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getBlockMetadataWithProperty}, once the module has read every note at startup.
+   *
+   * Added in contract `1.16.0`.
+   *
+   * @param propertyName - The property name.
+   * @param value - The value. Omitted, any value matches.
+   * @returns The matching fences; `null` while the `Block metadata` module is off.
+   */
+  getBlockMetadataWithPropertySafe(propertyName: string, value?: string): Promise<BlockMetadataMatch[] | null>;
+  /**
    * Lists the links and embeds the `Code block links` module found inside a note's code blocks.
    *
    * The same references are already in the note's `app.metadataCache.getFileCache()` entry, among its
@@ -109,6 +211,31 @@ export interface AdvancedMetadataCacheApi {
    * @returns The references; `null` while the `Code block links` module is off.
    */
   getCodeBlockReferencesSafe(pathOrFile: string | TFile): Promise<CodeBlockReference[] | null>;
+
+  /**
+   * Builds the names the user's common aliases give notes: what the name patterns would build if each name part also
+   * held the other forms of its group, so `Sasha Kovalenko` for a note holding `firstName: Alexander` and the group
+   * `Alexander, Alex, Sasha`.
+   *
+   * **They are GUESSES, never names of the note**: `Sasha` is as often `Alexandra`. They are for a search a person picks
+   * from, and for nothing that takes a name as fact, such as resolving a link; that is why
+   * {@link AdvancedMetadataCacheApi.getTitles} and {@link AdvancedMetadataCacheApi.getPathsByName} leave them out. In a
+   * search, offer at most ONE of them per note, and only when nothing written in the note matches as well: several forms
+   * under several patterns would otherwise list one person many times for a search by the last name. Rank it below an
+   * equal match of a written name.
+   *
+   * A name that is a title of the note is left out. One of its `aliases` is not, so drop your own repeats.
+   *
+   * Asked about many notes at once, because the settings are read and compared once per call. Memoized per note and
+   * synchronous, like {@link AdvancedMetadataCacheApi.getTitles}.
+   *
+   * Added in contract `1.18.0`.
+   *
+   * @param pathsOrFiles - The vault-relative paths of the notes, or the notes themselves.
+   * @returns One entry for each note that has any such name, in the order asked. Empty while the `Titles` module is off,
+   *   and while the user has no name pattern or no common aliases.
+   */
+  getCommonAliasNames(pathsOrFiles: readonly (string | TFile)[]): CommonAliasNames[];
 
   /**
    * Lists the date-shaped values of the indexed frontmatter properties that fall in a range, in order —
@@ -192,7 +319,79 @@ export interface AdvancedMetadataCacheApi {
   getNonDateValuesSafe(): Promise<DatedValue[] | null>;
 
   /**
-   * Reads when each of a note's headings was created, last modified and last seen.
+   * Lists every host the vault links to, for a link autocomplete.
+   *
+   * Answered from the `External links` module's index, which reads every note once, since Obsidian's metadata cache
+   * holds no external link; it is empty until built at startup, so use
+   * {@link AdvancedMetadataCacheApi.getExternalLinkHostsSafe} when you may be asked early.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @returns The hosts, each normalized (lower case, no `www.`, no port), most linked-to first by number of notes,
+   *   then in code-unit order. `null` while the `External links` module is off.
+   */
+  getExternalLinkHosts(): ExternalHostUsage[] | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getExternalLinkHosts}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @returns The hosts; `null` while the `External links` module is off.
+   */
+  getExternalLinkHostsSafe(): Promise<ExternalHostUsage[] | null>;
+
+  /**
+   * Reads a note's external links, with their positions: every `http(s)://` URL in its text, bare, in a markdown
+   * link, in `<...>` or in the frontmatter, outside code blocks and inline code. Obsidian's metadata cache lists none
+   * of them.
+   *
+   * Answered from the `External links` module's index; it is empty until built at startup, and a note being parsed
+   * again after an edit has no links in it until Obsidian has parsed it, nor has one a busy vault did not let it read
+   * until it is read again about a minute later. So use
+   * {@link AdvancedMetadataCacheApi.getExternalLinksSafe} when you may be asked early.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param pathOrFile - The vault-relative path of a note, or the note itself.
+   * @returns The links in text order; empty for a note with none and for a path no note answers to. `null` while the
+   *   `External links` module is off.
+   */
+  getExternalLinks(pathOrFile: string | TFile): ExternalLink[] | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getExternalLinks}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param pathOrFile - The vault-relative path of a note, or the note itself.
+   * @returns The links; `null` while the `External links` module is off.
+   */
+  getExternalLinksSafe(pathOrFile: string | TFile): Promise<ExternalLink[] | null>;
+
+  /**
+   * Lists every URL the vault links to, or those on one host, for a link autocomplete.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host whose URLs to list, matched exactly once normalized; omitted, every host.
+   * @returns The URLs, most linked-to first by number of notes, then in code-unit order of the normalized URL. `null`
+   *   while the `External links` module is off.
+   */
+  getExternalLinkUrls(host?: string): ExternalUrlUsage[] | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getExternalLinkUrls}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host whose URLs to list; omitted, every host.
+   * @returns The URLs; `null` while the `External links` module is off.
+   */
+  getExternalLinkUrlsSafe(host?: string): Promise<ExternalUrlUsage[] | null>;
+
+  /**
+   * Reads when each of a note's headings was created, last modified and last seen, and how long it has been on screen.
    *
    * Obsidian keeps no per-heading metadata, so the `Headings` module keeps it: it compares each parse of
    * a note with the previous one to work out which heading is which, across renames, moves and level
@@ -344,6 +543,58 @@ export interface AdvancedMetadataCacheApi {
   getPathsByPropertyValueSafe(propertyName: string, value: string): Promise<null | string[]>;
 
   /**
+   * Finds every note linking to a host: the "backlinks" of a site.
+   *
+   * Answered from the `External links` module's index, as {@link AdvancedMetadataCacheApi.getExternalLinks} is; use
+   * {@link AdvancedMetadataCacheApi.getPathsLinkingToHostSafe} when you may be asked early. Read each note's
+   * {@link AdvancedMetadataCacheApi.getExternalLinks} for the positions.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host, in any casing, with or without `www.`, a scheme, a port or a path.
+   * @param options - Whether the links to a subdomain (`gist.github.com` for `github.com`) count.
+   * @returns The vault-relative paths, each once, in code-unit order; empty for a host no note links to. `null`
+   *   while the `External links` module is off.
+   */
+  getPathsLinkingToHost(host: string, options?: HostQueryOptions): null | string[];
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getPathsLinkingToHost}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host.
+   * @param options - Whether the links to a subdomain count.
+   * @returns The vault-relative paths; `null` while the `External links` module is off.
+   */
+  getPathsLinkingToHostSafe(host: string, options?: HostQueryOptions): Promise<null | string[]>;
+
+  /**
+   * Finds every note linking to a URL.
+   *
+   * The URL is normalized the index's way: `http` and `https` are one, the host is lowered and loses `www.`, the
+   * fragment and a trailing `/` of the path are dropped, the query string is kept. So `http://www.Example.com/a/#top`
+   * finds the notes linking to `https://example.com/a`. A URL without a scheme is read as `https`.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param url - The URL.
+   * @returns The vault-relative paths, each once, in code-unit order; empty for a URL no note links to. `null` while
+   *   the `External links` module is off.
+   */
+  getPathsLinkingToUrl(url: string): null | string[];
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getPathsLinkingToUrl}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param url - The URL.
+   * @returns The vault-relative paths; `null` while the `External links` module is off.
+   */
+  getPathsLinkingToUrlSafe(url: string): Promise<null | string[]>;
+
+  /**
    * Finds every note carrying a frontmatter property at all, whatever its value — `null` and an empty list
    * included.
    *
@@ -371,6 +622,66 @@ export interface AdvancedMetadataCacheApi {
   getPathsWithPropertySafe(propertyName: string): Promise<null | string[]>;
 
   /**
+   * Finds every note carrying a tag, which `app.metadataCache.getTags()` only counts.
+   *
+   * A note carries a tag written in its body (`#project`) or in its `tags` property (`tags: [project]`), read the
+   * way Obsidian reads them, so together they are what `getAllTags` lists for the note; `options.source` asks for
+   * one of the two. The tag is matched case-insensitively, with or without its `#`. A note carrying only a nested
+   * tag (`#project/alpha`) answers for its parent, as it does in Obsidian's own `tag:#project` search, unless
+   * `options.shouldIncludeNestedTags` is `false`.
+   *
+   * Answered from the `Tags` module's index, built from the tags Obsidian has already parsed and kept current as
+   * it parses notes again; it is empty until built at startup, so use
+   * {@link AdvancedMetadataCacheApi.getPathsWithTagSafe} when you may be asked early.
+   *
+   * Added in contract `1.11.0`.
+   *
+   * @param tag - The tag, with or without its `#`, in any casing.
+   * @param options - Which source counts, and whether nested tags answer for their parent.
+   * @returns The vault-relative paths, each once, in code-unit order; empty for a tag no note carries. `null`
+   *   while the `Tags` module is off — walk the vault then.
+   */
+  getPathsWithTag(tag: string, options?: TagQueryOptions): null | string[];
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getPathsWithTag}, waiting for the index to be built first.
+   *
+   * Added in contract `1.11.0`.
+   *
+   * @param tag - The tag, with or without its `#`, in any casing.
+   * @param options - Which source counts, and whether nested tags answer for their parent.
+   * @returns The vault-relative paths; `null` while the `Tags` module is off.
+   */
+  getPathsWithTagSafe(tag: string, options?: TagQueryOptions): Promise<null | string[]>;
+
+  /**
+   * Finds the hosts the vault links to that are a few edits away from one, which is what a typo looks like: flag
+   * `githb.com` when `github.com` is near it and linked to by many notes.
+   *
+   * Edits are insertions, deletions, substitutions and swaps of two neighboring characters, so `gihtub.com` is one
+   * edit from `github.com`.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host, in any casing, with or without `www.`, a scheme, a port or a path.
+   * @param maxDistance - The most edits that still count as similar; `2` when omitted.
+   * @returns The hosts other than this one, nearest first, then most linked-to, then in code-unit order. `null` while
+   *   the `External links` module is off.
+   */
+  getSimilarHosts(host: string, maxDistance?: number): null | SimilarHost[];
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getSimilarHosts}, waiting for the index to be built first.
+   *
+   * Added in contract `1.13.0`.
+   *
+   * @param host - The host.
+   * @param maxDistance - The most edits that still count as similar.
+   * @returns The hosts; `null` while the `External links` module is off.
+   */
+  getSimilarHostsSafe(host: string, maxDistance?: number): Promise<null | SimilarHost[]>;
+
+  /**
    * The frontmatter properties whose values currently count as a note's title.
    *
    * There to be READ rather than re-typed: the point of the setting living in this plugin is that a
@@ -388,7 +699,8 @@ export interface AdvancedMetadataCacheApi {
   /**
    * Reads one note's titles — the values of the properties {@link
    * AdvancedMetadataCacheApi.getTitlePropertyNames} names, then the names the user's name patterns build
-   * from the note's name parts (such as `lastName` and `firstName`), once per language those parts list.
+   * from the note's name parts (such as `lastName` and `firstName`), once per language those parts list. A
+   * pattern may include the note's file name, so a rename can change the answer.
    *
    * Memoized on first use per file and kept current by the vault's own events, so asking repeatedly costs a
    * map lookup. Synchronous, and safe to call from a suggester's per-keystroke path, which is what it
@@ -424,6 +736,40 @@ export interface AdvancedMetadataCacheApi {
   getUnlinkedMentions(pathOrFile: string | TFile): Promise<null | UnlinkedMention[]>;
 
   /**
+   * Finds the links and embeds that point at a name no file answers to — the backlinks a note would have if it
+   * were created — from the `Backlinks` module's cache.
+   *
+   * The link path is the link as written without its subpath: the key Obsidian records it under in
+   * `app.metadataCache.unresolvedLinks`, such as `Ideas/Draft` for `[[Ideas/Draft#Plan|draft]]`. It is matched
+   * case-insensitively and with a trailing `.md` ignored, so `[[Draft]]`, `[[draft]]` and `[[Draft.md]]` answer
+   * together, as the one note a `Draft.md` created later would be. Only the references that do not resolve right
+   * now are listed: once the target is created they drop out, and once it is deleted or renamed away they come back.
+   *
+   * Fast, and possibly a moment behind a change Obsidian has not finished processing; use
+   * {@link AdvancedMetadataCacheApi.getUnresolvedBacklinksSafe} when the caller has just changed the vault. Until
+   * the module has filled its cache, at startup, it answers by reading the notes Obsidian's own `unresolvedLinks`
+   * names.
+   *
+   * Added in contract `1.12.0`.
+   *
+   * @param linkPath - The link path, with or without a `#` subpath.
+   * @returns The unresolved references, keyed by the path of each linking note; empty when no note links there,
+   *   or when the link path resolves. `null` while the `Backlinks` module is off.
+   */
+  getUnresolvedBacklinks(linkPath: string): CustomArrayDict<Reference> | null;
+
+  /**
+   * {@link AdvancedMetadataCacheApi.getUnresolvedBacklinks}, waiting first for every change already reported to
+   * the cache to be processed.
+   *
+   * Added in contract `1.12.0`.
+   *
+   * @param linkPath - The link path, with or without a `#` subpath.
+   * @returns The unresolved references; `null` while the `Backlinks` module is off.
+   */
+  getUnresolvedBacklinksSafe(linkPath: string): Promise<CustomArrayDict<Reference> | null>;
+
+  /**
    * Offers the user title properties another plugin used to own, and adds the ones they approve to
    * {@link AdvancedMetadataCacheApi.getTitlePropertyNames}.
    *
@@ -444,6 +790,21 @@ export interface AdvancedMetadataCacheApi {
   migrateSettings(params: MigrateSettingsParams): Promise<MigrateSettingsResult>;
 
   /**
+   * Subscribes to changes of the `Block metadata` module's answers.
+   *
+   * The callback is called synchronously after each change, with the paths of the notes whose metadata fences changed,
+   * or with `null` when any of them may have: when the index has just been built, and when it is cleared because the
+   * module was switched off or on. The subscription lasts until the returned function is called, whatever happens to the
+   * module meanwhile, so a caller subscribes once on load and unsubscribes on unload.
+   *
+   * Added in contract `1.16.0`.
+   *
+   * @param callback - Called with the changed paths, or `null` for any of them.
+   * @returns A function that ends the subscription.
+   */
+  onBlockMetadataChanged(callback: BlockMetadataChangedCallback): () => void;
+
+  /**
    * Subscribes to changes of {@link AdvancedMetadataCacheApi.getLinkTexts}'s answers.
    *
    * The callback is called synchronously after each change, with the paths of the files whose link texts changed,
@@ -457,6 +818,24 @@ export interface AdvancedMetadataCacheApi {
    * @returns A function that ends the subscription.
    */
   onLinkTextsChanged(callback: LinkTextsChangedCallback): () => void;
+
+  /**
+   * Subscribes to the changes of {@link AdvancedMetadataCacheApi.getTitles}, {@link
+   * AdvancedMetadataCacheApi.getTitlePropertyNames} and {@link AdvancedMetadataCacheApi.getCommonAliasNames} that no vault
+   * event tells: the user changed the title properties, the name patterns or the common aliases, or switched the `Titles`
+   * module on or off. For a consumer that keeps titles of its own, which would otherwise have to ask again for every note.
+   *
+   * The callback is called synchronously after each such change, with `null`: any note's answer may be another one. A
+   * change in ONE note is not told here, because Obsidian tells it: read that note again on `app.metadataCache`'s
+   * `changed` and on the vault's `rename`. The subscription lasts until the returned function is called, whatever happens
+   * to the module meanwhile, so a caller subscribes once on load and unsubscribes on unload.
+   *
+   * Added in contract `1.18.0`.
+   *
+   * @param callback - Called with `null` for any note.
+   * @returns A function that ends the subscription.
+   */
+  onTitlesChanged(callback: TitlesChangedCallback): () => void;
 
   /**
    * Asks the `Code block links` module to treat the content of code blocks of a language as markdown, so the
@@ -476,6 +855,24 @@ export interface AdvancedMetadataCacheApi {
    * @returns A function that unregisters it; calling it again does nothing.
    */
   registerCodeBlockLanguage(language: string): () => void;
+
+  /**
+   * Supplies metadata for a non-native extension. Omit the parser to use Obsidian's Markdown worker.
+   * Extensions are exact, case-insensitive, with an optional leading dot. `md`, `canvas` and `base`
+   * are reserved. The most recent registration wins; unregistering restores the previous one.
+   * Register on load and call the returned function on unload. Registrations survive module toggles
+   * but are not persisted. The `Non-Markdown` module must be enabled (it is on by default).
+   *
+   * Metadata is memory-only, exposed through core's cache, backlinks, graph and property reads.
+   * A parser returns metadata for the ORIGINAL content: reference positions and frontmatter keys
+   * must support core's Markdown link rewriting. Never return positions in a transformed document.
+   * Return `null` to decline a file. This does not register a view or change how files open.
+   *
+   * @param extension - A single file extension.
+   * @param parser - A parser for that extension's syntax; omitted for Markdown syntax.
+   * @returns An idempotent unregister function.
+   */
+  registerMetadataParser(extension: string, parser?: MetadataParser): () => void;
 
   /**
    * Asks the `Properties` module to index a frontmatter property, so
@@ -499,6 +896,30 @@ export interface AdvancedMetadataCacheApi {
   registerPropertyName(propertyName: string): void;
 }
 
+/** An original source range; all offsets and columns are UTF-16 and ends are exclusive. */
+export interface HtmlRange {
+  /** The exact source slice, never rewritten or sanitized. */
+  readonly html: string;
+  /** Whether this is a closing tag. Blocks use `false`. */
+  readonly isClosing: boolean;
+  /** Core's cached HTML block, or a lexical tag candidate. Blocks contain their tag ranges. */
+  readonly kind: 'block' | 'tag';
+  /** The lexical namespace context used for fragment validation. */
+  readonly namespace: 'html' | 'mathml' | 'svg';
+  /** Original note positions. */
+  readonly position: Pos;
+  /** Lowercase name for tags; `null` for blocks. */
+  readonly tagName: null | string;
+}
+
+/** A diagnostic about a candidate, never an instruction to delete source automatically. */
+export interface HtmlDiagnostic {
+  /** Unknown native HTML or a change observed through the current Obsidian sanitizer. */
+  readonly kind: 'sanitized' | 'unknown';
+  /** The exact tag and its original position. */
+  readonly range: HtmlRange;
+}
+
 /**
  * The settings another plugin may propose through {@link AdvancedMetadataCacheApi.migrateSettings}.
  *
@@ -511,6 +932,86 @@ export interface AdvancedMetadataCacheMigratableSettings {
    * Frontmatter properties to add to the title properties, e.g. `['subtitle']`.
    */
   readonly titlePropertyNames?: readonly string[];
+}
+
+/**
+ * One metadata fence, as {@link AdvancedMetadataCacheApi.getBlockMetadata} lists it.
+ */
+export interface BlockMetadata {
+  /**
+   * Why the fence's YAML gave no properties: the parser's message, or a note that it is not a mapping. `null` when it
+   * parsed.
+   */
+  readonly error: null | string;
+
+  /**
+   * Where the fence is in the note, from its opening line to its closing one.
+   */
+  readonly position: Pos;
+
+  /**
+   * The properties, as YAML read them; an empty fence has none. A date is its string, as in frontmatter. `null` when
+   * the YAML did not parse to a mapping, with {@link BlockMetadata.error} saying why.
+   */
+  readonly properties: null | Readonly<Record<string, unknown>>;
+
+  /**
+   * The section the fence describes, or `null` for a fence with nothing but the frontmatter before it.
+   */
+  readonly target: BlockMetadataTarget | null;
+}
+
+/**
+ * The callback of {@link AdvancedMetadataCacheApi.onBlockMetadataChanged}.
+ *
+ * @param paths - The paths of the notes whose metadata fences changed, or `null` when any of them may have.
+ */
+export type BlockMetadataChangedCallback = (paths: null | readonly string[]) => void;
+
+/**
+ * A metadata fence and its note, as {@link AdvancedMetadataCacheApi.getBlockMetadataWithProperty} lists it.
+ */
+export interface BlockMetadataMatch {
+  /**
+   * The fence.
+   */
+  readonly blockMetadata: BlockMetadata;
+
+  /**
+   * The vault-relative path of the note holding it.
+   */
+  readonly path: string;
+}
+
+/**
+ * The section a metadata fence describes: the nearest one before it that is not itself a metadata fence.
+ */
+export interface BlockMetadataTarget {
+  /**
+   * The section's block id (`^block-id`), without its `^`, or `null` when it has none.
+   */
+  readonly blockId: null | string;
+
+  /**
+   * The heading's text, for a heading; `null` otherwise.
+   */
+  readonly heading: null | string;
+
+  /**
+   * The heading's level, 1 to 6, for a heading; `null` otherwise.
+   */
+  readonly level: null | number;
+
+  /**
+   * Where the section is in the note. For a heading, the heading's line alone, not the section under it.
+   */
+  readonly position: Pos;
+
+  /**
+   * The section's type, as Obsidian names it in `CachedMetadata.sections`: `heading`, `paragraph`, `list`, `table`,
+   * `blockquote`, `code`, `callout` and so on.
+   */
+  readonly type: string;
 }
 
 /**
@@ -532,6 +1033,21 @@ export interface CodeBlockReference {
    * The reference as it stands in the note's cache entry, its position in the note.
    */
   readonly reference: ReferenceCache;
+}
+
+/**
+ * The names the user's common aliases give one note, as {@link AdvancedMetadataCacheApi.getCommonAliasNames} lists them.
+ */
+export interface CommonAliasNames {
+  /**
+   * The names, without repeats. Guesses, never names of the note.
+   */
+  readonly names: readonly string[];
+
+  /**
+   * The vault-relative path of the note.
+   */
+  readonly path: string;
 }
 
 /**
@@ -690,6 +1206,77 @@ export interface DatedValuesQuery {
 }
 
 /**
+ * One host the vault links to, as {@link AdvancedMetadataCacheApi.getExternalLinkHosts} lists it.
+ */
+export interface ExternalHostUsage {
+  /**
+   * The host, normalized: lower case, no `www.`, no port.
+   */
+  readonly host: string;
+
+  /**
+   * How many notes link to it.
+   */
+  readonly noteCount: number;
+}
+
+/**
+ * One external link in a note, as {@link AdvancedMetadataCacheApi.getExternalLinks} reports it.
+ */
+export interface ExternalLink {
+  /**
+   * The URL's host, normalized: lower case, no `www.`, no port.
+   */
+  readonly host: string;
+
+  /**
+   * Whether it is written in the note's frontmatter, i.e. in a property.
+   */
+  readonly isInFrontmatter: boolean;
+
+  /**
+   * The URL, normalized: the host, the port when it is not the default, the path without a trailing `/`, and the
+   * query string; no scheme, no `www.`, no fragment. Two links to the same page compare equal here.
+   */
+  readonly normalizedUrl: string;
+
+  /**
+   * Where the URL is written in the note's text.
+   */
+  readonly position: Pos;
+
+  /**
+   * The URL as written, without the punctuation that ends a sentence around it.
+   */
+  readonly url: string;
+}
+
+/**
+ * One URL the vault links to, as {@link AdvancedMetadataCacheApi.getExternalLinkUrls} lists it.
+ */
+export interface ExternalUrlUsage {
+  /**
+   * Its host, normalized.
+   */
+  readonly host: string;
+
+  /**
+   * The URL, normalized as {@link ExternalLink.normalizedUrl} is.
+   */
+  readonly normalizedUrl: string;
+
+  /**
+   * How many notes link to it.
+   */
+  readonly noteCount: number;
+
+  /**
+   * The URL as most notes write it, the first in code-unit order on a tie: what an autocomplete should insert.
+   */
+  readonly url: string;
+}
+
+/**
  * One heading's times, as {@link AdvancedMetadataCacheApi.getHeadingTimes} reports them. Every time is a
  * Unix epoch in milliseconds.
  */
@@ -725,9 +1312,33 @@ export interface HeadingTimes {
   /**
    * When the heading's own section — up to the next heading of any level — was last on screen in the
    * active editor for at least one ~2 s dwell while the window had focus, or `null` when it has not
-   * been. Reading view is not measured.
+   * been. Reading view is not measured. It is accurate to about 5 minutes: while a section stays on
+   * screen, the time is moved forward only once it is that old.
    */
   readonly seen: null | number;
+
+  /**
+   * How long the heading's own section has been on screen, in milliseconds, summed over every device: measured like
+   * `seen`, and only while the user gave input to the window in the last 3 minutes. Each moment on screen is split
+   * among the sections then visible by how many of the visible lines each holds, so the times of a note's headings add
+   * up to the time the note was read in an editor. `0` when it has not been on screen. A heading carries its time
+   * across edits, moves and renames like its other times; time spent before the note started being tracked is not
+   * known.
+   *
+   * Added in contract `1.17.0`: a provider of an earlier contract answers no `spent` at all.
+   */
+  readonly spent: number;
+}
+
+/**
+ * What {@link AdvancedMetadataCacheApi.getPathsLinkingToHost} asks for, beyond the host itself.
+ */
+export interface HostQueryOptions {
+  /**
+   * Whether a link to a subdomain (`gist.github.com`) answers for its parent host (`github.com`). Defaults to
+   * `false`: the host exactly.
+   */
+  readonly shouldIncludeSubdomains?: boolean | undefined;
 }
 
 /**
@@ -782,6 +1393,51 @@ export interface MigrateSettingsResult {
    */
   readonly isApplied: boolean;
 }
+
+/**
+ * One host near another, as {@link AdvancedMetadataCacheApi.getSimilarHosts} reports it.
+ */
+export interface SimilarHost {
+  /**
+   * How many edits away it is from the host asked about.
+   */
+  readonly distance: number;
+
+  /**
+   * The host, normalized.
+   */
+  readonly host: string;
+
+  /**
+   * How many notes link to it.
+   */
+  readonly noteCount: number;
+}
+
+/**
+ * What {@link AdvancedMetadataCacheApi.getPathsWithTag} asks for, beyond the tag itself.
+ */
+export interface TagQueryOptions {
+  /**
+   * Whether a note carrying only a nested tag (`#project/alpha`) answers for its parent (`#project`). Defaults to
+   * `true`, as in Obsidian's own `tag:#project` search.
+   */
+  readonly shouldIncludeNestedTags?: boolean | undefined;
+
+  /**
+   * Where the note must have written the tag: `'body'` for `#project` in the text, `'frontmatter'` for the
+   * `tags` property. Omitted, either counts.
+   */
+  readonly source?: 'body' | 'frontmatter' | undefined;
+}
+
+/**
+ * The callback of {@link AdvancedMetadataCacheApi.onTitlesChanged}.
+ *
+ * @param paths - `null`: any note's answer may have changed. Typed like the other callbacks, so that a later contract can
+ *   name the notes: read those again when it is a list.
+ */
+export type TitlesChangedCallback = (paths: null | readonly string[]) => void;
 
 /**
  * One note that mentions another without linking to it, as

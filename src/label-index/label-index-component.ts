@@ -12,6 +12,7 @@ import { resolveFolderNoteConfig } from '@mnaoumov/obsidian-lib/folder-note';
 import { watchPluginApi } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
 
 import type {
+  AdvancedMetadataCacheCommonAliasesApi,
   AdvancedMetadataCacheLinkTextsApi,
   AdvancedMetadataCacheTitlesApi
 } from '../advanced-metadata-cache.ts';
@@ -20,6 +21,7 @@ import type { LinkTextsReader } from './label-index.ts';
 
 import {
   ADVANCED_METADATA_CACHE_API_VERSION_RANGE,
+  ADVANCED_METADATA_CACHE_COMMON_ALIASES_API_CONTRACT,
   ADVANCED_METADATA_CACHE_LINK_TEXTS_API_CONTRACT,
   ADVANCED_METADATA_CACHE_PLUGIN_ID,
   ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT
@@ -44,6 +46,7 @@ export class LabelIndexComponent extends ComponentEx {
 
   private advancedMetadataCacheApiRef: null | PluginApiRef<AdvancedMetadataCacheTitlesApi> = null;
   private readonly app: App;
+  private commonAliasesApiRef: null | PluginApiRef<AdvancedMetadataCacheCommonAliasesApi> = null;
   private linkTextsApiRef: null | PluginApiRef<AdvancedMetadataCacheLinkTextsApi> = null;
 
   /**
@@ -54,6 +57,7 @@ export class LabelIndexComponent extends ComponentEx {
 
   private readonly pluginSettingsComponent: PluginSettingsComponentBase<PluginSettings>;
   private unsubscribeFromLinkTexts: (() => void) | null = null;
+  private unsubscribeFromTitles: (() => void) | null = null;
 
   public constructor(params: LabelIndexComponentConstructorParams) {
     super();
@@ -75,6 +79,32 @@ export class LabelIndexComponent extends ComponentEx {
       component: this,
       contract: ADVANCED_METADATA_CACHE_TITLES_API_CONTRACT,
       pluginId: ADVANCED_METADATA_CACHE_PLUGIN_ID
+    });
+
+    // Both readers ask their ref at each read: an API kept from here would throw once the provider unloads with a
+    // switcher open.
+    this.labelIndex.setTitlesReader((file) => this.advancedMetadataCacheApiRef?.value?.getTitles(file) ?? []);
+    this.labelIndex.setCommonAliasNamesReader((files) => this.commonAliasesApiRef?.value?.getCommonAliasNames(files) ?? []);
+
+    // A ref of its own, so a provider older than contract `1.18.0` leaves only this one `null` and the titles still work.
+    const commonAliasesApiRef = watchPluginApi<AdvancedMetadataCacheCommonAliasesApi>({
+      apiVersionRange: ADVANCED_METADATA_CACHE_API_VERSION_RANGE,
+      app: this.app,
+      component: this,
+      contract: ADVANCED_METADATA_CACHE_COMMON_ALIASES_API_CONTRACT,
+      pluginId: ADVANCED_METADATA_CACHE_PLUGIN_ID
+    });
+    this.commonAliasesApiRef = commonAliasesApiRef;
+    this.subscribeToTitles();
+    registerAsyncEvent(
+      this,
+      commonAliasesApiRef.on('change', () => {
+        this.subscribeToTitles();
+      })
+    );
+    this.register(() => {
+      this.unsubscribeFromTitles?.();
+      this.unsubscribeFromTitles = null;
     });
 
     // A ref of its own, so a provider older than contract `1.9.0` leaves only this one `null` and the titles still work.
@@ -117,7 +147,7 @@ export class LabelIndexComponent extends ComponentEx {
 
   /**
    * Re-reads everything that is settled once per switcher session rather than once per keystroke: the title
-   * properties, where titles are read from, the folder-note setup, and whether link texts are matched.
+   * properties, the folder-note setup, and whether link texts are matched.
    *
    * The first two are read LIVE from the plugin that owns them, never copied into this plugin's settings. The title
    * properties belong to `Advanced Metadata Cache`'s `Titles` module, so a user types `title` in one place; and
@@ -126,11 +156,16 @@ export class LabelIndexComponent extends ComponentEx {
    *
    * A missing API reads as no title properties and no titles. The dependency gate keeps this plugin from loading without one,
    * so that is only ever the moment the provider is unloading, and aliases alone are the honest answer there.
+   *
+   * The name patterns are the provider's settings too. One older than contract `1.18.0` does not say when they change, so
+   * with it every remembered title is compared again at each open.
    */
   public refresh(): void {
     this.labelIndex.setTitlePropertyNames(this.advancedMetadataCacheApiRef?.value?.getTitlePropertyNames() ?? []);
-    // Asks the ref at each read: an API kept from here would throw once the provider unloads with a switcher open.
-    this.labelIndex.setTitlesReader((file) => this.advancedMetadataCacheApiRef?.value?.getTitles(file) ?? []);
+    if (!this.commonAliasesApiRef?.value) {
+      this.labelIndex.recheckTitles();
+    }
+
     this.labelIndex.setFolderNoteConfig(resolveFolderNoteConfig({ app: this.app }));
     this.applyLinkTextsReader();
   }
@@ -177,5 +212,18 @@ export class LabelIndexComponent extends ComponentEx {
     }
 
     this.applyLinkTextsReader();
+  }
+
+  /**
+   * Follows the provider's signal that titles changed for a reason no note tells, across its load, unload and re-enable.
+   *
+   * The titles are checked at each of those edges too: a setting may have changed while nobody was subscribed.
+   */
+  private subscribeToTitles(): void {
+    this.unsubscribeFromTitles?.();
+    this.unsubscribeFromTitles = this.commonAliasesApiRef?.value?.onTitlesChanged(() => {
+      this.labelIndex.recheckTitles();
+    }) ?? null;
+    this.labelIndex.recheckTitles();
   }
 }

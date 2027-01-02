@@ -83,7 +83,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'report');
 2. The notes you use, the most used first. Every opening counts, and its weight halves every week, so a daily note stays above one you opened once today. Opening a note again within an hour counts once. Notes used about equally keep the order of `rankingMode`.
 3. Everything else, in the order of `rankingMode`.
 
-A note opened once counts for about a month. It is lifted only when what you typed stands unbroken in its name, an alias or a title, so a match on its folder alone, on a link text or on scattered letters changes nothing. A folder is lifted by the use of its folder note.
+A note opened once counts for about a month. It is lifted only when what you typed stands unbroken in its name, an alias or a title, so a match on its folder alone, on a link text, on a common alias or on scattered letters changes nothing. A folder is lifted by the use of its folder note.
 
 The setting also changes the list you see before you type. Obsidian keeps one list of recent files, and every file created in the vault goes to its top, so after a sync or a script it shows files you never opened. With the setting on, the notes you opened come first, the last opened at the top, and Obsidian's list follows. The note you are in is not one of them, so the first row is the one you were in before, and Enter takes you back to it. Open [Report](<./Reference/Report.md>), come back here and look:
 

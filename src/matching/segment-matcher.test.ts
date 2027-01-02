@@ -214,6 +214,7 @@ describe('matchPath', () => {
         { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Nell Kovalenko' },
         { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Echo Foxtrot' },
         { source: COMMON_ALIAS_LABEL_SOURCE, text: 'Golf Hotel' },
+        { source: COMMON_ALIAS_LABEL_SOURCE, text: 'India People' },
         { source: LINK_TEXT_LABEL_SOURCE, text: 'Echo' },
         { source: ALIAS_LABEL_SOURCE, text: 'Golf' }
       ]
@@ -228,7 +229,8 @@ describe('matchPath', () => {
       ['Echo', MatchTier.LeafLinkText],
       ['Golf', MatchTier.LeafAlias],
       ['Kovalenko', MatchTier.RealNamesOnly],
-      ['People', MatchTier.AncestorOnly]
+      ['People', MatchTier.AncestorOnly],
+      ['India People', MatchTier.LeafCommonAlias]
     ])('should tier %s as %i', (query, tier) => {
       expect(matchPath({ mode: SegmentMatchMode.Substring, positions: COMMON_ALIAS_POSITIONS, tokens: tokenizeQuery(query) })?.tier).toBe(tier);
     });
@@ -388,8 +390,8 @@ describe('matchPath', () => {
       expect(MatchTier.RealNamesOnly).toBeLessThan(MatchTier.AncestorAlias);
       expect(MatchTier.AncestorAlias).toBeLessThan(MatchTier.LeafAlias);
       expect(MatchTier.LeafAlias).toBeLessThan(MatchTier.LeafLinkText);
-      expect(MatchTier.LeafLinkText).toBeLessThan(MatchTier.LeafCommonAlias);
-      expect(MatchTier.LeafCommonAlias).toBeLessThan(MatchTier.AncestorOnly);
+      expect(MatchTier.LeafLinkText).toBeLessThan(MatchTier.AncestorOnly);
+      expect(MatchTier.AncestorOnly).toBeLessThan(MatchTier.LeafCommonAlias);
     });
 
     it('should stay in the real-names tier when an alias was available but unused', () => {

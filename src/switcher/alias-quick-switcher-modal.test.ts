@@ -395,6 +395,11 @@ describe('renderSuggestion', () => {
       expect(openTargetsFor('Echo')).toStrictEqual(['Alpha/Bravo/Charlie.md', 'Alpha/Hotel/India.md', 'Alpha/Bravo/Bravo.md']);
     });
 
+    it('should list it below the notes of a folder whose real name matches', () => {
+      commonAliasNamesByPath.set('Archive/Old Note.md', ['Hotel Kovalenko']);
+      expect(openTargetsFor('Hotel')).toStrictEqual(['Alpha/Hotel/India.md', 'Archive/Old Note.md']);
+    });
+
     it('should show what is written in the note when that matches too', () => {
       commonAliasNamesByPath.set('Alpha/Bravo/Charlie.md', ['Echo Kovalenko']);
       expect(flairLabelsOf('Echo')).toStrictEqual(['Alias']);

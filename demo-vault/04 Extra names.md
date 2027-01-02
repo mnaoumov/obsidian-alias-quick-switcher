@@ -58,7 +58,7 @@ People get called by other forms of their name, and writing each form into each 
 
 Such a name is a guess, because the note does not say that this Romeo is ever called Ron. So it only helps you find the note:
 
-- It is used only when nothing written about the note matches, and its row comes below every row whose own name, alias, title or link text matches, under the default `Tiered` ranking.
+- It is used only when nothing written matches: not the note's path, an alias, a title or a link text. Under the default `Tiered` ranking its row also comes below the row of every note that something written does find.
 - The tooltip on its marker says `Name from common aliases`.
 - It does not count in a property term, and `-Ron` does not drop the note.
 - It names the note only, not its folder, so it never brings up the other notes in a person's folder.

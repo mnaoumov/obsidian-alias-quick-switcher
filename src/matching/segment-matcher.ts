@@ -121,15 +121,16 @@ export enum MatchTier {
   LeafLinkText = 3,
 
   /**
-   * The leaf matched only by a common alias. Below every other hit on the leaf because it is a guess: nobody wrote that
-   * name about this note. That also makes the matcher prefer anything written that the same query matches.
-   */
-  LeafCommonAlias = 4,
-
-  /**
    * The leaf matched nothing — only ancestors did.
    */
-  AncestorOnly = 5
+  AncestorOnly = 4,
+
+  /**
+   * The leaf matched only by a common alias. The last tier because it is a guess: nobody wrote that name about this
+   * note, while a folder's name was written. That also makes the matcher prefer anything written that the same query
+   * matches, and keeps a name many notes are guessed by from pushing a folder's own notes off the list.
+   */
+  LeafCommonAlias = 5
 }
 
 /**

@@ -16,7 +16,7 @@ The `Leases/` folder holds two leases:
 
 ## Hide the drafts
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Hide the drafts by default
 ---
@@ -25,7 +25,7 @@ await require('/demoSetup.ts').setSetting(app, 'defaultFilters', ['-[draft:true]
 
 Manual equivalent: type `-[draft:true]` into **Default filters** in **Settings -> Community plugins -> `Alias Quick Switcher`**.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search harbour
 ---
@@ -38,7 +38,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'harbour');
 
 A query that names the property itself turns the filter off:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search [draft:true]
 ---
@@ -59,7 +59,7 @@ Half a name is not enough: `[dra:true]` leaves the filter on.
 
 A lease that has ended is another matter: you still look it up now and then, but it should not come before the one that is running. **Default filters that list last** takes the same filters, and lists the notes that fail one below all the others instead of hiding them.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search office lease
 ---
@@ -68,7 +68,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'office lease');
 
 The lease that ended comes first, because its name is exactly what you typed. Now list the ended ones last, and search again:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: List what has ended last
 ---
@@ -104,7 +104,7 @@ So use `Advanced Exclude` for what should stay out of sight in Obsidian, a defau
 
 ## Put it back
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Restore the defaults
 ---

@@ -15,7 +15,7 @@ Neither `Kilo` nor `Whiteboard` is an alias, a title or a file name.
 
 ## Find a note by a link text
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search Kilo
 ---
@@ -30,14 +30,14 @@ A link text ranks below an alias or a title. If one note is aliased `Kilo` and a
 
 Attachments are offered only while non-markdown files are, which is off by default:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Offer non-markdown files
 ---
 await require('/demoSetup.ts').setSetting(app, 'shouldIncludeNonMarkdownFiles', true);
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search Whiteboard
 ---
@@ -48,7 +48,7 @@ One row comes back: **Whiteboard** over `Materials/Sketch.png`.
 
 ## Turn it off
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Stop matching link texts
 ---
@@ -57,7 +57,7 @@ await require('/demoSetup.ts').setSetting(app, 'shouldMatchLinkTexts', false);
 
 Now neither `Kilo` nor `Whiteboard` finds anything. Put both settings back:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Restore the defaults
 ---

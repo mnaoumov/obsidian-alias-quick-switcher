@@ -30,7 +30,7 @@ The built-in matches your query against the path **or** against an alias, and ne
 
 Run the command below and try the same seven queries. All seven find the note.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open quick switcher
 ---

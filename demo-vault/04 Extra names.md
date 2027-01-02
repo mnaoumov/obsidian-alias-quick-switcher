@@ -15,7 +15,7 @@ So `Alpha/Delta/Echo` finds the note today and `Alpha/Delta/India` finds nothing
 
 ## Turn it on
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Read the title property as a name
 ---
@@ -26,7 +26,7 @@ Manual equivalent: turn the **Titles** module on in **Settings -> Community plug
 
 Now try the query the note was unreachable by:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search Alpha/Delta/India
 ---
@@ -65,7 +65,7 @@ Such a name is a guess, because the note does not say that this Romeo is ever ca
 
 ## Turn it back off
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Consult aliases only
 ---

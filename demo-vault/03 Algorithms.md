@@ -9,14 +9,14 @@ Three parts of the matching are yours to choose, because the sensible answers di
 - `Substring` — the typed text has to appear inside the name as one unbroken run. `Alph/Brav/Charl` finds `Alpha/Bravo/Charlie`; `Brv` finds nothing. This is the rule [Link Picker](https://github.com/mnaoumov/obsidian-link-picker) uses, and it is the default: it is predictable, and it is cheap enough to run against a whole vault on every key press.
 - `Fuzzy` — the typed characters only have to appear in order, the way Obsidian's own search works. `Brv` now finds `Bravo`. You find more, including things you did not mean, and every extra weak match has to be pushed back down by the ranking.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use substring matching
 ---
 await require('/demoSetup.ts').setSetting(app, 'segmentMatchMode', 'Substring');
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use fuzzy matching
 ---
@@ -32,14 +32,14 @@ Try `Brv/Chrl` under each. A contiguous match still scores above a scattered one
 - `Tiered` — real names first. A result matched entirely by real names ranks above one that needed an alias, which is what guarantees this switcher never reshuffles the results Obsidian's own already gives you. The default.
 - `LinkPicker` — how well the query matched decides everything, and an alias is just another name. This is the order `Link Picker` sorts by. Alias hits surface sooner, and the guarantee above is deliberately given up.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use tiered ranking
 ---
 await require('/demoSetup.ts').setSetting(app, 'rankingMode', 'Tiered');
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use link picker ranking
 ---
@@ -52,7 +52,7 @@ Type `Bravo` under each and watch where `Alpha/Bravo/Bravo` sits relative to the
 
 Both rankings compare names, so an old note whose name fits the query well stands above the note you work with every day whose name fits it a little less. Turn on `shouldRankUsedNotesFirst` and the notes you use come first instead.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rank notes you use first
 ---
@@ -61,7 +61,7 @@ await require('/demoSetup.ts').setSetting(app, 'shouldRankUsedNotesFirst', true)
 
 This vault has an old `Reference/Report` and a `Reference/Monthly report`. Open [Monthly report](<./Reference/Monthly report.md>), so there is a use to count, come back here and search for `rep`:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search rep
 ---
@@ -70,7 +70,7 @@ require('/demoSetup.ts').openSwitcherWithQuery(app, 'rep');
 
 `Monthly report` is above `Report`, although `Report` is the one that starts with what you typed. Now type the whole name:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search report
 ---
@@ -87,14 +87,14 @@ A note opened once counts for about a month. It is lifted only when what you typ
 
 The setting also changes the list you see before you type. Obsidian keeps one list of recent files, and every file created in the vault goes to its top, so after a sync or a script it shows files you never opened. With the setting on, the notes you opened come first, the last opened at the top, and Obsidian's list follows. The note you are in is not one of them, so the first row is the one you were in before, and Enter takes you back to it. Open [Report](<./Reference/Report.md>), come back here and look:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search nothing
 ---
 require('/demoSetup.ts').openSwitcherWithQuery(app, '');
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rank by the names alone
 ---

@@ -11,7 +11,7 @@ The `Reference/` folder holds two notes:
 
 ## Find a note by its code
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search [isoCode:uk]
 ---
@@ -24,7 +24,7 @@ Delete `uk` and type `u` instead. While you type a value, the values `isoCode` a
 
 ## Every note that has the property
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search [isoCode]
 ---
@@ -35,7 +35,7 @@ Both notes come back, because a term with no value asks only that the property i
 
 ## Either value
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search [isoCode:uk OR en]
 ---
@@ -68,7 +68,7 @@ Matching is case-insensitive, and an unquoted key or value matches part of a wor
 
 Core Search looks for text only, so it cannot say that a date has passed. Here a term without a `:` can compare a property with a day:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Search [endDate < today]
 ---
